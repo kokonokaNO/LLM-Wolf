@@ -13,8 +13,14 @@ RULES_ja.mdは編集者が読む用。RULES.mdと同時に更新すること。
 ## 実装
 pythonで実装。  
 メインはmain.py  
-モジュールはmodules配下  
-modules/ollama.pyに基本的なLLM呼び出しが記してある。  
+
+### 4層構成
+- **layer1_engine/** … ゲームロジック、役職判定、状態管理（roles, game, context, player_names）
+- **layer2_control/** … LLMオーケストレーター、並列実行、API通信（agent, human_player, ollama, openai_client）
+- **layer3_cognition/** … 個別エージェントの記憶（Memory）、MCPサーバー（将来拡張）
+- **layer4_visualizer/** … 思考プロセスと発話の可視化UI/ログ（replay_log, server, Visualizer/）
+
+基本的なLLM呼び出しは layer2_control/ollama.py および openai_client.py。  
 
 2. 8人人狼の実装  
 実装済み  
@@ -22,4 +28,4 @@ modules/ollama.pyに基本的なLLM呼び出しが記してある。
 
 3. ビジュアライザの実装
 logs/{}.jsonを再生するためのビジュアライザを作成する。
-Visualizer/README.mdを参照。
+layer4_visualizer/Visualizer/README.md を参照。

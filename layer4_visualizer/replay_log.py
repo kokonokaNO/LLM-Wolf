@@ -5,7 +5,7 @@
 import json
 from typing import Any
 
-from .player_names import PLAYER_NAMES
+from layer1_engine import PLAYER_NAMES
 
 REPLAY_VERSION = 1
 
@@ -58,7 +58,7 @@ def replay_to_text(data: dict[str, Any]) -> str:
     for ev in events:
         t = ev.get("type", "")
         if t == "game_start":
-            continue  # 既に役職で表示
+            continue
         if t == "seer_initial":
             lines.append("[ゲーム開始] 占い師({})が{}を占う → {}".format(
                 nm(ev.get("seer_id")), nm(ev.get("target")), ev.get("result")))

@@ -8,9 +8,9 @@ import argparse
 import os
 import sys
 
-# プロジェクト直下から modules を import できるようにする
+# プロジェクト直下から layer を import できるようにする
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from modules.replay_log import load_replay_json, replay_to_text
+from layer4_visualizer.replay_log import load_replay_json, replay_to_text
 
 
 def main():

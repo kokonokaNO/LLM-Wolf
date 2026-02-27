@@ -5,11 +5,11 @@
 
 from typing import TYPE_CHECKING
 
-from .player_names import player_name
-from .roles import Role, role_display_name, role_from_string
+from layer1_engine import player_name
+from layer1_engine import Role, role_display_name, role_from_string
 
 if TYPE_CHECKING:
-    from .context import GameContext
+    from layer1_engine import GameContext
 
 
 def _read_int(prompt: str, allowed: list[int], default: int | None = None) -> int:

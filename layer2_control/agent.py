@@ -8,11 +8,11 @@ import random
 import re
 from typing import TYPE_CHECKING
 
-from .player_names import player_name
-from .roles import Role, role_display_name, faction_name, role_from_string
+from layer1_engine import player_name
+from layer1_engine import Role, role_display_name, faction_name, role_from_string
 
 if TYPE_CHECKING:
-    from .context import GameContext
+    from layer1_engine import GameContext
 
 # LLM_BACKEND=openai で OpenAI を使用。未設定時は Ollama。実行時に使用モデルを表示するため公開。
 _LLM_BACKEND = os.environ.get("LLM_BACKEND", "ollama").lower()
@@ -146,7 +146,6 @@ def get_seer_target(agent_id: int, other_ids: list[int], ctx: "GameContext | Non
 
 def get_werewolf_kill_target(agent_id: int, alive_ids: list[int], ctx: "GameContext") -> int | None:
     """人狼が襲撃対象を1人選ぶ。alive_ids は生存者（自分含む可）。自分・他人狼以外から選ぶ。襲撃可能な相手がいないときは None。"""
-    # 自分以外かつ人狼以外のみ襲撃可能
     allowed = [i for i in alive_ids if i != agent_id and ctx.player_roles.get(i) != Role.WEREWOLF]
     if not allowed:
         return None
@@ -296,7 +295,6 @@ def get_self_analysis(
         hunter_guard_result=getattr(ctx, "hunter_guard_by_player", {}).get(agent_id, "") or None,
     )
     sys += "\n\n以下では「自己分析」を簡潔に書いてください。翌日の議論で参照するため、事実の整理・疑いの候補・方針を数行で。発言文は書かず分析のみ。"
-    # 翌朝時点の事実（この夜の処刑・襲撃まで含む）
     facts = ctx.format_facts_for_day(day + 1, alive_list)
     today_disc = ctx.format_discussion_for_day(day)
     content = "【明らかな事実】\n" + (facts or "（なし）") + "\n\n【その日の会話】\n" + (today_disc or "（なし）")
@@ -423,7 +421,7 @@ def get_vote(
     else:
         allowed = [i for i in ctx.player_ids if i != agent_id]
     if not allowed:
-        return agent_id  # フォールバック
+        return agent_id
     ids_str = _choices_with_names(allowed)
     if current_day is not None and alive_list is not None:
         log_text = _format_context_for_day(ctx, agent_id, current_day, alive_list)
@@ -440,8 +438,6 @@ def get_vote(
         {"role": "system", "content": sys},
         {"role": "user", "content": content},
     ])
-    # 処刑するべき人（最初に出た有効な番号）のみ処理に用いる。ログにもそれのみ出力。
-    # 「1.」「2.」の箇条書きをプレイヤーIDと誤認しないよう、投票用パースを使用
     n = _parse_vote_number(raw, allowed)
     if n is not None:
         return n
@@ -498,11 +494,9 @@ def _parse_vote_number(text: str, allowed: list[int]) -> int | None:
         n = int(m.group())
         if n not in allowed_set:
             continue
-        # 箇条書き "1." "2." の直後の数字はプレイヤーIDとして扱う（3以上はそのまま）
-        # 1 または 2 が「1.」«2.» の形で出ている場合はスキップ（リスト番号と解釈）
         if n in (1, 2):
             end = m.end()
             if end < len(text) and text[end] == ".":
-                continue  # "1." or "2." なのでスキップ
+                continue
         return n
     return None

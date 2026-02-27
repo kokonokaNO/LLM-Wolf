@@ -14,13 +14,21 @@ import random
 import sys
 from datetime import datetime
 
-import modules.agent as agent_module
-import modules.human_player as human_player_module
-from modules.context import GameContext
-from modules.game import shuffle_roles, resolve_vote, judge_winner, check_game_over_normal, player_won
-from modules.replay_log import write_replay_json, load_replay_json, replay_to_text
-from modules.player_names import player_name
-from modules.roles import Role, role_display_name, is_village_side
+import layer2_control.agent as agent_module
+import layer2_control.human_player as human_player_module
+from layer1_engine import (
+    GameContext,
+    shuffle_roles,
+    resolve_vote,
+    judge_winner,
+    check_game_over_normal,
+    player_won,
+    player_name,
+    Role,
+    role_display_name,
+    is_village_side,
+)
+from layer4_visualizer.replay_log import write_replay_json, load_replay_json, replay_to_text
 
 MAX_DISCUSSION_TURNS = 12  # 議論ターン上限
 

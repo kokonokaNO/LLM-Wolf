@@ -21,6 +21,8 @@ React(Vite)で実装
 
 ### 起動
 ```bash
-cd Visualizer && npm install && npm run dev
+cd layer4_visualizer/Visualizer && npm install && npm run dev
 ```
 ブラウザで http://localhost:5173 を開き、logs/*.json を選択して再生する。
+
+リアルタイム配信サーバーはプロジェクトルートで `python -m layer4_visualizer.server` で起動する。

@@ -4,8 +4,8 @@ WebSocket でクライアントにイベントを配信し、POST /api/start で
 
 使い方:
   1. pip install fastapi uvicorn
-  2. ビジュアライザをビルド: cd Visualizer && npm run build
-  3. python server.py  （デフォルト http://localhost:8000）
+  2. ビジュアライザをビルド: cd layer4_visualizer/Visualizer && npm run build
+  3. プロジェクトルートで: python -m layer4_visualizer.server  （デフォルト http://localhost:8000）
   4. ブラウザで http://localhost:8000 を開く
   5. 「リアルタイム」→ 接続 → ゲーム開始
 
@@ -19,16 +19,18 @@ import sys
 import threading
 from pathlib import Path
 
+# プロジェクトルートを path に追加（layer4_visualizer/server.py から実行する場合）
+_project_root = Path(__file__).resolve().parent.parent
+if str(_project_root) not in sys.path:
+    sys.path.insert(0, str(_project_root))
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-# プロジェクトルートを path に追加
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from modules.player_names import PLAYER_NAMES
+from layer1_engine import PLAYER_NAMES
 
 
 class BroadcastingList(list):
@@ -47,7 +49,7 @@ def run_game_thread(mode: str, human: int | None, llm_backend: str, on_event):
     """別スレッドでゲームを実行し、各イベントを on_event(ev) で渡す。llm_backend は 'ollama' または 'openai'。"""
     import importlib
     os.environ["LLM_BACKEND"] = (llm_backend or "ollama").lower()
-    import modules.agent as agent_module
+    import layer2_control.agent as agent_module
     importlib.reload(agent_module)  # スレッドごとの llm_backend を反映
     import main as main_module
 
@@ -70,7 +72,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 接続中の WebSocket とメインループ（lifespan で設定）
 connections: set[WebSocket] = set()
 main_loop: asyncio.AbstractEventLoop | None = None
 
@@ -139,7 +140,7 @@ async def api_start(body: StartBody):
     return {"ok": True, "message": "ゲームを開始しました"}
 
 
-# 静的ファイル: Visualizer をビルドした dist を配信
+# 静的ファイル: layer4_visualizer/Visualizer をビルドした dist を配信
 DIST = Path(__file__).resolve().parent / "Visualizer" / "dist"
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
@@ -155,7 +156,7 @@ else:
     @app.get("/")
     async def index():
         return {
-            "message": "Visualizer をビルドしてください: cd Visualizer && npm run build",
+            "message": "Visualizer をビルドしてください: cd layer4_visualizer/Visualizer && npm run build",
             "api": {"ws": "/ws", "start": "POST /api/start"},
         }
 
