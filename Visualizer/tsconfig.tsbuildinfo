@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/assets/sprites/index.ts","./src/components/charactercomponent.tsx","./src/components/chatcomponent.tsx","./src/hooks/usereplaystate.ts","./src/types/log.ts"],"version":"5.6.3"}

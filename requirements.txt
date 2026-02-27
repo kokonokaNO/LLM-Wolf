@@ -1,0 +1,10 @@
+# Ollama 利用時（デフォルト）
+ollama>=0.1.0
+
+# OpenAI 利用時: 環境変数 LLM_BACKEND=openai を指定する場合
+# 環境変数 OPENAI_API_KEY が必要
+openai>=1.0.0
+
+# リアルタイムビジュアライズ用サーバー (python server.py)
+fastapi>=0.100.0
+uvicorn[standard]>=0.22.0

@@ -1,0 +1,389 @@
+import { useState, useCallback, useRef, useEffect } from "react";
+import type { GameLog, GameEvent } from "./types/log";
+import { useReplayState } from "./hooks/useReplayState";
+import { CharacterGrid } from "./components/CharacterComponent";
+import { ChatComponent } from "./components/ChatComponent";
+
+const DEFAULT_NAMES = [
+  "アーサー", "ケイト", "キャスパー", "ダイアナ",
+  "エドワード", "フィオナ", "ギルバート", "ヘレン",
+];
+
+function parseLog(json: string): GameLog | null {
+  try {
+    const data = JSON.parse(json) as unknown;
+    if (
+      data &&
+      typeof data === "object" &&
+      "version" in data &&
+      "player_roles" in data &&
+      "events" in data &&
+      Array.isArray((data as GameLog).events)
+    ) {
+      return data as GameLog;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function wsUrlToHttp(wsUrl: string): string {
+  return wsUrl.replace(/^ws:\/\//, "http://").replace(/^wss:\/\//, "https://");
+}
+
+type SelectSource = "none" | "file" | "live";
+
+export default function App() {
+  const [log, setLog] = useState<GameLog | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(-1);
+  const [error, setError] = useState<string | null>(null);
+  const [showThinking, setShowThinking] = useState(true);
+  const [showSpeakerRole, setShowSpeakerRole] = useState(true);
+  const [showClaimedRole, setShowClaimedRole] = useState(true);
+  const [showPseudoVote, setShowPseudoVote] = useState(true);
+  const [showPersonalSummary, setShowPersonalSummary] = useState(false);
+  const [showVoteReasons, setShowVoteReasons] = useState(false);
+  const [liveLlmBackend, setLiveLlmBackend] = useState<"ollama" | "openai">("ollama");
+  const [liveHuman, setLiveHuman] = useState<number | null>(null);
+
+  const [selectSource, setSelectSource] = useState<SelectSource>("none");
+  const [liveServerUrl, setLiveServerUrl] = useState(
+    () => (typeof window !== "undefined" && window.location.port !== "5173" ? window.location.origin : "http://localhost:8000")
+  );
+  const [wsConnected, setWsConnected] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  const { alive, comingOut, pseudoVoteTargets, pseudoVoteCounts, visibleEvents } =
+    useReplayState(log, currentIndex);
+
+  const onFileChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setError(null);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = reader.result as string;
+        const parsed = parseLog(text);
+        if (parsed) {
+          setLog(parsed);
+          setCurrentIndex(-1);
+        } else {
+          setError("構造化JSONとして認識できませんでした。");
+          setLog(null);
+        }
+      };
+      reader.readAsText(file, "UTF-8");
+      e.target.value = "";
+    },
+    []
+  );
+
+  const connectLive = useCallback(() => {
+    setLiveError(null);
+    const base = liveServerUrl.trim().replace(/\/+$/, "");
+    const wsUrl = base.replace(/^http:\/\//, "ws://").replace(/^https:\/\//, "wss://") + "/ws";
+    const ws = new WebSocket(wsUrl);
+    ws.onopen = () => setWsConnected(true);
+    ws.onclose = () => {
+      setWsConnected(false);
+      wsRef.current = null;
+    };
+    ws.onerror = () => setLiveError("接続に失敗しました");
+    ws.onmessage = (event) => {
+      try {
+        const raw = JSON.parse(event.data as string) as
+          | (GameEvent & { player_names?: string[] })
+          | { type: "error"; message: string };
+        if (raw.type === "error") {
+          setLiveError(raw.message);
+          return;
+        }
+        const ev = raw;
+        setLog((prev) => {
+          if (ev.type === "game_start") {
+            const names = ev.player_names ?? DEFAULT_NAMES;
+            return {
+              version: 1,
+              mode: ev.mode,
+              player_roles: ev.player_roles ?? {},
+              player_names: names,
+              events: [ev],
+            };
+          }
+          if (prev) {
+            return { ...prev, events: [...prev.events, ev] };
+          }
+          return prev;
+        });
+        setCurrentIndex((i) => (ev.type === "game_start" ? 0 : i + 1));
+      } catch {
+        setLiveError("イベントの解析に失敗しました");
+      }
+    };
+    wsRef.current = ws;
+  }, [liveServerUrl]);
+
+  const disconnectLive = useCallback(() => {
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+    }
+    setWsConnected(false);
+  }, []);
+
+  const startGame = useCallback(async () => {
+    setLiveError(null);
+    const base = liveServerUrl.trim().replace(/\/+$/, "");
+    const apiUrl = wsUrlToHttp(base) + "/api/start";
+    try {
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "normal",
+          human: liveHuman,
+          llm_backend: liveLlmBackend,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setLiveError(data.error ?? "ゲーム開始に失敗しました");
+      }
+    } catch (e) {
+      setLiveError((e as Error).message ?? "リクエストに失敗しました");
+    }
+  }, [liveServerUrl, liveHuman, liveLlmBackend]);
+
+  useEffect(() => {
+    return () => {
+      if (wsRef.current) wsRef.current.close();
+    };
+  }, []);
+
+  const canNext = log && currentIndex < log.events.length - 1;
+  const handleNext = useCallback(() => {
+    if (!log) return;
+    if (currentIndex < log.events.length - 1) {
+      setCurrentIndex((i) => i + 1);
+    }
+  }, [log, currentIndex]);
+
+  const maxIndex = log ? log.events.length - 1 : -1;
+
+  if (!log) {
+    return (
+      <div className="app app-file-select">
+        <div className="file-select-card">
+          <h1>人狼ゲーム ビジュアライザ</h1>
+          {selectSource === "none" && (
+            <>
+              <p>ログの取得方法を選んでください。</p>
+              <div className="source-buttons">
+                <button type="button" onClick={() => setSelectSource("file")}>
+                  ファイルで開く
+                </button>
+                <button type="button" onClick={() => setSelectSource("live")}>
+                  リアルタイム（サーバーに接続）
+                </button>
+              </div>
+            </>
+          )}
+          {selectSource === "file" && (
+            <>
+              <p>main.py が出力した構造化JSON（logs/*.json）を選択してください。</p>
+              <label className="file-select-label">
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={onFileChange}
+                />
+                ファイルを選択
+              </label>
+              <button type="button" className="back-link" onClick={() => setSelectSource("none")}>
+                戻る
+              </button>
+              {error && <p className="file-select-error">{error}</p>}
+            </>
+          )}
+          {selectSource === "live" && (
+            <>
+              <p>サーバーURLを入力して接続し、ゲーム開始でリアルタイム表示します。</p>
+              <div className="live-connect">
+                <input
+                  type="text"
+                  value={liveServerUrl}
+                  onChange={(e) => setLiveServerUrl(e.target.value)}
+                  placeholder="http://localhost:8000"
+                  className="live-url-input"
+                />
+                <div className="live-options">
+                  <label className="live-option">
+                    LLM:{" "}
+                    <select
+                      value={liveLlmBackend}
+                      onChange={(e) => setLiveLlmBackend(e.target.value as "ollama" | "openai")}
+                    >
+                      <option value="ollama">Ollama</option>
+                      <option value="openai">OpenAI</option>
+                    </select>
+                  </label>
+                  <label className="live-option">
+                    ヒューマン:{" "}
+                    <select
+                      value={liveHuman === null ? "" : liveHuman}
+                      onChange={(e) => setLiveHuman(e.target.value === "" ? null : Number(e.target.value))}
+                    >
+                      <option value="">なし</option>
+                      {[0, 1, 2, 3, 4, 5, 6, 7].map((id) => (
+                        <option key={id} value={id}>
+                          プレイヤー{id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {!wsConnected ? (
+                  <button type="button" onClick={connectLive}>
+                    接続
+                  </button>
+                ) : (
+                  <>
+                    <span className="live-status">接続中</span>
+                    <button type="button" onClick={startGame}>
+                      ゲーム開始
+                    </button>
+                    <button type="button" onClick={disconnectLive}>
+                      切断
+                    </button>
+                  </>
+                )}
+              </div>
+              <button type="button" className="back-link" onClick={() => { disconnectLive(); setSelectSource("none"); }}>
+                戻る
+              </button>
+              {liveError && <p className="file-select-error">{liveError}</p>}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <span>LLM人狼</span>
+        <div className="header-controls">
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={onFileChange}
+            className="header-file-input"
+            id="header-file"
+          />
+          <label htmlFor="header-file" className="header-file-label">
+            別のログを開く
+          </label>
+          <span className="progress">
+            {Math.max(0, currentIndex + 1)} / {log.events.length}
+          </span>
+        </div>
+      </header>
+      <div className="app-body">
+        <div className="panel-characters">
+          <CharacterGrid
+            playerRoles={log.player_roles}
+            playerNames={log.player_names}
+            alive={alive}
+            comingOut={comingOut}
+            pseudoVoteTargets={pseudoVoteTargets}
+            pseudoVoteCounts={pseudoVoteCounts}
+          />
+        </div>
+        <div className="panel-chat">
+          <div className="panel-chat-inner">
+            <ChatComponent
+              events={visibleEvents}
+              showThinking={showThinking}
+              showSpeakerRole={showSpeakerRole}
+              showClaimedRole={showClaimedRole}
+              showPseudoVote={showPseudoVote}
+              showPersonalSummary={showPersonalSummary}
+              showVoteReasons={showVoteReasons}
+              playerNames={log.player_names}
+            />
+            <div className="chat-controls">
+              <label className="chat-controls-checkbox">
+                <input
+                  type="checkbox"
+                  checked={showThinking}
+                  onChange={(e) => setShowThinking(e.target.checked)}
+                />
+                思考を表示
+              </label>
+              <label className="chat-controls-checkbox">
+                <input
+                  type="checkbox"
+                  checked={showSpeakerRole}
+                  onChange={(e) => setShowSpeakerRole(e.target.checked)}
+                />
+                役職を表示
+              </label>
+              <label className="chat-controls-checkbox">
+                <input
+                  type="checkbox"
+                  checked={showClaimedRole}
+                  onChange={(e) => setShowClaimedRole(e.target.checked)}
+                />
+                COを表示
+              </label>
+              <label className="chat-controls-checkbox">
+                <input
+                  type="checkbox"
+                  checked={showPseudoVote}
+                  onChange={(e) => setShowPseudoVote(e.target.checked)}
+                />
+                疑似投票を表示
+              </label>
+              <label className="chat-controls-checkbox">
+                <input
+                  type="checkbox"
+                  checked={showPersonalSummary}
+                  onChange={(e) => setShowPersonalSummary(e.target.checked)}
+                />
+                個人の要約を表示
+              </label>
+              <label className="chat-controls-checkbox">
+                <input
+                  type="checkbox"
+                  checked={showVoteReasons}
+                  onChange={(e) => setShowVoteReasons(e.target.checked)}
+                />
+                投票理由を表示
+              </label>
+              <button
+                type="button"
+                className="btn-next"
+                onClick={handleNext}
+                disabled={!canNext}
+              >
+                次へ
+              </button>
+              <input
+                type="range"
+                min={-1}
+                max={maxIndex}
+                value={currentIndex}
+                onChange={(e) => setCurrentIndex(Number(e.target.value))}
+                className="progress-slider"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
