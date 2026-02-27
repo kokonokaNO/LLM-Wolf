@@ -5,9 +5,50 @@
 ## 役割
 
 - **Memory**: エージェントごとの発言履歴・自己分析・ゲーム内で得た情報の保持と参照
-- **MCP サーバー**: Model Context Protocol による外部ツール・コンテキスト連携（将来実装）
+- **MCP サーバー**: 会話ログをエージェントに渡すための MCP サーバー（実装済み）
 
-## 現状
+## 会話ログ MCP サーバー
 
-現時点ではゲーム状態・議論ログは `layer1_engine` の `GameContext` で管理されています。  
-ここでは将来的にエージェント単位の記憶抽象や MCP 連携を追加する想定です。
+ゲーム中の発言をファイルに書き出し、MCP の Resource / Tool で取得できるようにしています。
+
+### 構成
+
+- **conversation_log_store**: 会話ログの永続化（SQLite）。`main.py` が発言ごとに `update_log()` で DB に書き出し、MCP サーバーが同じ DB を読み取る。
+- **mcp_server**: FastMCP サーバー。
+  - **Resource** `werewolf://discussion` … 現在の会話ログ全文（第○日 ターン○ 名前: 発言）
+  - **Tool** `get_discussion_log(max_entries?: number)` … 会話ログを取得。`max_entries` で直近 N 件に制限可能。
+
+### データベース
+
+- SQLite を使用。デフォルト: プロジェクトルートの `.werewolf_discussion.db`
+- 環境変数 `WEREWOLF_DISCUSSION_DB` で DB パスを変更可能
+- テーブル: `game_meta`（プレイヤー名など）、`discussion`（発言）
+
+### 起動方法
+
+**stdio（Claude Desktop 等の子プロセス用）**
+
+```bash
+# プロジェクトルートから
+python -m layer3_cognition.mcp_server
+```
+
+**Streamable HTTP（開発・検証用）**
+
+```bash
+python -m layer3_cognition.mcp_server http [port]
+# 例: ポート 8001 で起動
+python -m layer3_cognition.mcp_server http 8001
+```
+
+クライアントは `http://localhost:8001/mcp` に接続（ポート省略時は 8001）。
+
+### 利用フロー
+
+1. ゲーム実行: `python main.py --mode onenight` など。発言のたびに `.werewolf_discussion.db` が更新される。
+2. MCP サーバーを起動（上記のいずれか）。
+3. MCP クライアント（Claude Desktop、L2 からの MCP クライアントなど）で Resource `werewolf://discussion` を読むか、Tool `get_discussion_log` を呼ぶと、DB に保存された現在の会話ログが取得できる。
+
+## 依存
+
+- `mcp[cli]>=1.0.0`（requirements.txt に記載）

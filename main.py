@@ -24,6 +24,7 @@ from layer1_engine import (
     check_game_over_normal,
     player_won,
     player_name,
+    PLAYER_NAMES,
     Role,
     role_display_name,
     is_village_side,
@@ -31,6 +32,16 @@ from layer1_engine import (
 from layer4_visualizer.replay_log import write_replay_json, load_replay_json, replay_to_text
 
 MAX_DISCUSSION_TURNS = 12  # 議論ターン上限
+
+
+def _update_conversation_log(ctx: GameContext) -> None:
+    """layer3 MCP 用に会話ログをファイルへ書き出す。"""
+    from layer3_cognition.conversation_log_store import update_log
+    entries = [
+        {"day": e.day, "turn": e.turn, "speaker_id": e.speaker_id, "content": e.content}
+        for e in ctx.discussion
+    ]
+    update_log(player_names=PLAYER_NAMES, entries=entries)
 
 
 def _ev(replay_events: list | None, **payload: object) -> None:
@@ -179,6 +190,7 @@ def run_onenight(replay_events: list | None = None):
                     if not speech:
                         speech = "（発言なし）"
                     ctx.add_speech(1, turn + 1, speaker, speech)
+                    _update_conversation_log(ctx)
                     _ev(replay_events, type="discussion_turn", turn=turn + 1, speaker=speaker, speech=speech, speaker_role=role_display_name(player_roles[speaker]), claimed_role=role_display_name(cr) if cr is not None else None, thinking=thinking if thinking else None)
                     print(f"  ターン{turn + 1} {player_name(speaker)}（{role_display_name(player_roles[speaker])}）: {speech}")
                     continue
@@ -214,6 +226,7 @@ def run_onenight(replay_events: list | None = None):
         if not speech:
             speech = "（発言なし）"
         ctx.add_speech(1, turn + 1, speaker, speech)
+        _update_conversation_log(ctx)
         _ev(replay_events, type="discussion_turn", turn=turn + 1, speaker=speaker, speech=speech, speaker_role=role_display_name(player_roles[speaker]), claimed_role=role_display_name(cr) if cr is not None else None, thinking=thinking if thinking else None)
         print(f"  ターン{turn + 1} {player_name(speaker)}（{role_display_name(player_roles[speaker])}）: {speech}")
 
@@ -362,6 +375,7 @@ def run_normal(replay_events: list | None = None, human_player_id: int | None = 
                             thinking, speech = agent_module.get_speech(speaker, ctx.player_roles[speaker], ctx.seer_result_by_player.get(speaker), ctx, claimed_role=cr, persona_seer_result=psr, alive_ids=alive_list, current_day=day_phase)
                         speech = speech.replace("投票：{}", "").strip() or "（発言なし）"
                         ctx.add_speech(day_phase, turn + 1, speaker, speech)
+                        _update_conversation_log(ctx)
                         _ev(replay_events, type="discussion_turn", day=day_phase, turn=turn + 1, speaker=speaker, speech=speech, speaker_role=role_display_name(player_roles[speaker]), claimed_role=role_display_name(cr) if cr is not None else None, thinking=thinking if thinking else None)
                         if human_player_id is not None:
                             print(f"  ターン{turn + 1} {player_name(speaker)}: {speech}")
@@ -398,6 +412,7 @@ def run_normal(replay_events: list | None = None, human_player_id: int | None = 
                 thinking, speech = agent_module.get_speech(speaker, ctx.player_roles[speaker], ctx.seer_result_by_player.get(speaker), ctx, claimed_role=cr, persona_seer_result=psr, alive_ids=alive_list, current_day=day_phase)
             speech = speech.replace("投票：{}", "").strip() or "（発言なし）"
             ctx.add_speech(day_phase, turn + 1, speaker, speech)
+            _update_conversation_log(ctx)
             _ev(replay_events, type="discussion_turn", day=day_phase, turn=turn + 1, speaker=speaker, speech=speech, speaker_role=role_display_name(player_roles[speaker]), claimed_role=role_display_name(cr) if cr is not None else None, thinking=thinking if thinking else None)
             if human_player_id is not None:
                 print(f"  ターン{turn + 1} {player_name(speaker)}: {speech}")
