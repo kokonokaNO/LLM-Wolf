@@ -17,6 +17,7 @@
 - **mcp_server**: FastMCP サーバー。
   - **Resource** `werewolf://discussion` … 現在の会話ログ全文（第○日 ターン○ 名前: 発言）
   - **Tool** `get_discussion_log(max_entries?: number)` … 会話ログを取得。`max_entries` で直近 N 件に制限可能。
+  - **Tool** `get_discussion_log_for_day(day: number)` … 指定した日の会話ログのみ取得。
 
 ### データベース
 
@@ -45,9 +46,12 @@ python -m layer3_cognition.mcp_server http 8001
 
 ### 利用フロー
 
-1. ゲーム実行: `python main.py --mode onenight` など。発言のたびに `.werewolf_discussion.db` が更新される。
-2. MCP サーバーを起動（上記のいずれか）。
-3. MCP クライアント（Claude Desktop、L2 からの MCP クライアントなど）で Resource `werewolf://discussion` を読むか、Tool `get_discussion_log` を呼ぶと、DB に保存された現在の会話ログが取得できる。
+1. **MCP サーバーを先に起動**（例: `python -m layer3_cognition.mcp_server http 8001`）。
+2. ゲーム実行: `python main.py --mode onenight` など。発言のたびに `.werewolf_discussion.db` が更新される。
+3. **L2 エージェント**は会話ログを MCP 経由で取得する。サーバーが動いていれば `get_discussion_log` / `get_discussion_log_for_day` を呼び、未起動時は従来どおり `GameContext` にフォールバックする。
+4. その他の MCP クライアント（Claude Desktop など）で Resource `werewolf://discussion` を読むか、Tool `get_discussion_log` を呼んでも同じログを取得できる。
+
+接続先は環境変数 **MCP_SERVER_URL**（デフォルト `http://127.0.0.1:8001/mcp`）で指定。
 
 ## 依存
 

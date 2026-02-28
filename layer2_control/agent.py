@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 from layer1_engine import player_name
 from layer1_engine import Role, role_display_name, faction_name, role_from_string
 
+from . import mcp_log_client
+
 if TYPE_CHECKING:
     from layer1_engine import GameContext
 
@@ -28,6 +30,23 @@ else:
 MAX_DISCUSSION_ENTRIES_FOR_PROMPT = 24
 
 
+def _get_discussion_log(
+    ctx: "GameContext",
+    max_entries: int | None = None,
+    day: int | None = None,
+) -> str:
+    """会話ログを取得。MCP が利用可能なら MCP 経由、そうでなければ ctx から取得。"""
+    if day is not None:
+        log = mcp_log_client.get_discussion_log_via_mcp(day=day)
+        if log is not None:
+            return log
+        return ctx.format_discussion_for_day(day) or "（まだ発言なし）"
+    log = mcp_log_client.get_discussion_log_via_mcp(max_entries=max_entries or MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
+    if log is not None:
+        return log
+    return ctx.format_discussion(max_entries=max_entries or MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
+
+
 def _format_context_for_day(ctx: "GameContext", agent_id: int, current_day: int, alive_list: list[int]) -> str:
     """通常モードでその日参照するブロック: 明らかな事実＋前夜の自己分析＋その日の会話＋自身の疑似投票のみ。"""
     parts: list[str] = []
@@ -40,8 +59,8 @@ def _format_context_for_day(ctx: "GameContext", agent_id: int, current_day: int,
     my_pseudo = ctx.get_my_pseudo_vote_summary(agent_id)
     if my_pseudo:
         parts.append("【あなたの疑似投票】\n" + my_pseudo)
-    today_disc = ctx.format_discussion_for_day(current_day)
-    parts.append("【その日の会話】\n" + (today_disc if today_disc else "（まだ発言なし）"))
+    today_disc = _get_discussion_log(ctx, day=current_day)
+    parts.append("【その日の会話】\n" + today_disc)
     return "\n\n".join(parts)
 
 # 入札の意味（RULES.md 議論）。入札時は発言内容は公開しない。
@@ -212,7 +231,7 @@ def get_bid(
     if current_day is not None and alive_list is not None:
         log_text = _format_context_for_day(ctx, agent_id, current_day, alive_list)
     else:
-        log_text = ctx.format_discussion(max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
+        log_text = _get_discussion_log(ctx, max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
     ids_str = "、".join(str(b) for b in sorted(allowed))
     content = (
         "参照情報:\n" + log_text + "\n\n"
@@ -259,7 +278,7 @@ def get_claim_decision(
     if current_day is not None and alive_list is not None:
         log_text = _format_context_for_day(ctx, agent_id, current_day, alive_list)
     else:
-        log_text = ctx.format_discussion(max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
+        log_text = _get_discussion_log(ctx, max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
     role_nudge = ""
     if role == Role.MADMAN:
         role_nudge = "狂人の場合は積極的に騙ることを検討してください。"
@@ -296,7 +315,7 @@ def get_self_analysis(
     )
     sys += "\n\n以下では「自己分析」を簡潔に書いてください。翌日の議論で参照するため、事実の整理・疑いの候補・方針を数行で。発言文は書かず分析のみ。"
     facts = ctx.format_facts_for_day(day + 1, alive_list)
-    today_disc = ctx.format_discussion_for_day(day)
+    today_disc = _get_discussion_log(ctx, day=day)
     content = "【明らかな事実】\n" + (facts or "（なし）") + "\n\n【その日の会話】\n" + (today_disc or "（なし）")
     content += "\n\n上記を踏まえ、あなたの自己分析（事実整理・誰を疑うか・今後の方針）を簡潔に書いてください。"
     raw = _llm.chat(model=MODEL, messages=[
@@ -331,7 +350,7 @@ def _get_speech_thinking(
         log_text = _format_context_for_day(ctx, agent_id, current_day, alive_ids)
         my_speeches = ctx.get_my_speeches(agent_id, day=current_day)
     else:
-        log_text = ctx.format_discussion(max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
+        log_text = _get_discussion_log(ctx, max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
         my_speeches = ctx.get_my_speeches(agent_id)
     content_extra = ""
     if alive_ids is not None:
@@ -426,7 +445,7 @@ def get_vote(
     if current_day is not None and alive_list is not None:
         log_text = _format_context_for_day(ctx, agent_id, current_day, alive_list)
     else:
-        log_text = ctx.format_discussion(max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
+        log_text = _get_discussion_log(ctx, max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
     content = (
         "参照情報:\n" + log_text + "\n\n"
         "投票は人狼だと思う人を処刑するためのものです。\n"
@@ -465,7 +484,7 @@ def get_vote_reason(
         medium_result=getattr(ctx, "medium_result_by_player", {}).get(agent_id, ""),
         hunter_guard_result=getattr(ctx, "hunter_guard_by_player", {}).get(agent_id, "") or None,
     )
-    log_text = ctx.format_discussion(max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
+    log_text = _get_discussion_log(ctx, max_entries=MAX_DISCUSSION_ENTRIES_FOR_PROMPT)
     content = (
         "議論:\n" + log_text + "\n\n"
         f"あなたは{player_name(vote_target)}に投票しました。その理由を一文で述べてください。"

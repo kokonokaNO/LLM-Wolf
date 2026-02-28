@@ -36,6 +36,19 @@ def get_discussion_log(max_entries: int | None = None) -> str:
     return format_log_as_text(player_names, entries, max_entries=max_entries)
 
 
+@mcp.tool()
+def get_discussion_log_for_day(day: int) -> str:
+    """
+    指定した日の会話ログのみを取得する。
+
+    Args:
+        day: 日付（第○日）。
+    """
+    player_names, entries = load_log()
+    day_entries = [e for e in entries if e.get("day") == day]
+    return format_log_as_text(player_names, day_entries)
+
+
 def run_stdio() -> None:
     """stdio トランスポートでサーバーを起動（Claude Desktop 等で利用）。"""
     mcp.run(transport="stdio")
@@ -43,7 +56,11 @@ def run_stdio() -> None:
 
 def run_http(host: str = "127.0.0.1", port: int = 8001) -> None:
     """Streamable HTTP でサーバーを起動（開発・検証用）。"""
-    mcp.run(transport="streamable-http", host=host, port=port)
+    # この環境の FastMCP.run() は host/port を受け取らないため、
+    # Settings を更新してから起動する。
+    mcp.settings.host = host
+    mcp.settings.port = port
+    mcp.run(transport="streamable-http")
 
 
 if __name__ == "__main__":
