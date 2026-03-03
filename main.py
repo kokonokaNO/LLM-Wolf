@@ -34,6 +34,12 @@ from layer4_visualizer.replay_log import write_replay_json, load_replay_json, re
 MAX_DISCUSSION_TURNS = 12  # 議論ターン上限
 
 
+def _clear_conversation_log() -> None:
+    """ゲーム開始時に layer3 の会話ログを空にする。前回ゲームのログを参照しないようにする。"""
+    from layer3_cognition.conversation_log_store import update_log
+    update_log(player_names=PLAYER_NAMES, entries=[])
+
+
 def _update_conversation_log(ctx: GameContext) -> None:
     """layer3 MCP 用に会話ログをファイルへ書き出す。"""
     from layer3_cognition.conversation_log_store import update_log
@@ -114,6 +120,7 @@ def run_onenight(replay_events: list | None = None):
     player_roles = {i: roles[i] for i in player_ids}
 
     _ev(replay_events, type="game_start", mode="onenight", player_roles={str(i): role_display_name(player_roles[i]) for i in player_ids})
+    _clear_conversation_log()
 
     print("=== ワンナイト人狼（4人・役職は非公開） ===\n")
     for i in player_ids:
@@ -271,6 +278,7 @@ def run_normal(replay_events: list | None = None, human_player_id: int | None = 
     player_roles = {i: roles[i] for i in player_ids}
 
     _ev(replay_events, type="game_start", mode="normal", player_roles={str(i): role_display_name(player_roles[i]) for i in player_ids})
+    _clear_conversation_log()
 
     print("=== 通常人狼（8人・役職は非公開） ===\n")
     if human_player_id is not None:

@@ -73,6 +73,15 @@ body {
   color: #e08080;
 }
 
+.file-select-success {
+  margin-top: 1rem;
+  color: #80e080;
+}
+
+.file-select-success a {
+  color: #a0f0a0;
+}
+
 .source-buttons {
   display: flex;
   flex-direction: column;
@@ -188,6 +197,16 @@ body {
 .progress {
   font-size: 0.9rem;
   color: #8ab8b8;
+}
+
+.header-saved-log {
+  font-size: 0.85rem;
+  color: #80e080;
+  margin-left: 0.5rem;
+}
+
+.header-saved-log a {
+  color: #a0f0a0;
 }
 
 .app-body {

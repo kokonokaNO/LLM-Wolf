@@ -25,7 +25,7 @@ _project_root = Path(__file__).resolve().parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -68,15 +68,17 @@ def run_game_thread(mode: str, human: int | None, llm_backend: str, on_event):
         if replay_events and len(replay_events) > 0:
             first_ev = replay_events[0]
             if first_ev.get("type") == "game_start":
-                log_dir = _project_root / "logs"
+                log_dir = LOG_DIR
                 log_dir.mkdir(parents=True, exist_ok=True)
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                json_path = log_dir / f"{timestamp}.json"
+                json_filename = f"{timestamp}.json"
+                txt_filename = f"{timestamp}.txt"
+                json_path = log_dir / json_filename
                 roles_from_ev = first_ev.get("player_roles", {})
                 player_roles_for_json = {int(k): v for k, v in roles_from_ev.items()}
                 try:
                     write_replay_json(str(json_path), mode, player_roles_for_json, list(replay_events))
-                    txt_path = log_dir / f"{timestamp}.txt"
+                    txt_path = log_dir / txt_filename
                     data = {
                         "mode": mode,
                         "player_roles": {str(k): v for k, v in player_roles_for_json.items()},
@@ -84,7 +86,12 @@ def run_game_thread(mode: str, human: int | None, llm_backend: str, on_event):
                         "events": list(replay_events),
                     }
                     txt_path.write_text(replay_to_text(data), encoding="utf-8")
-                    on_event({"type": "log_saved", "path": str(json_path), "txt_path": str(txt_path)})
+                    # クライアントが参照できる URL を渡す（存在するログを参照）
+                    on_event({
+                        "type": "log_saved",
+                        "json_url": f"/api/logs/{json_filename}",
+                        "txt_url": f"/api/logs/{txt_filename}",
+                    })
                 except Exception as write_err:
                     on_event({"type": "log_save_error", "message": str(write_err)})
 
@@ -97,6 +104,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 保存したログをクライアントが参照できるように配信（存在するログのみ）
+LOG_DIR = _project_root / "logs"
+
+
+@app.get("/api/logs/{filename}")
+async def get_log_file(filename: str):
+    """保存済みログを返す。filename は YYYYMMDD_HHMMSS.json または .txt など。"""
+    if ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=404, detail="invalid filename")
+    path = LOG_DIR / filename
+    if not path.exists() or not path.is_file():
+        raise HTTPException(status_code=404, detail="not found")
+    return FileResponse(path, filename=filename)
+
 
 connections: set[WebSocket] = set()
 main_loop: asyncio.AbstractEventLoop | None = None

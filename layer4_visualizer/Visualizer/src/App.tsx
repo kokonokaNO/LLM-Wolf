@@ -53,6 +53,7 @@ export default function App() {
   );
   const [wsConnected, setWsConnected] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveSavedLogUrl, setLiveSavedLogUrl] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
   const { alive, comingOut, pseudoVoteTargets, pseudoVoteCounts, visibleEvents } =
@@ -86,7 +87,7 @@ export default function App() {
     const base = liveServerUrl.trim().replace(/\/+$/, "");
     const wsUrl = base.replace(/^http:\/\//, "ws://").replace(/^https:\/\//, "wss://") + "/ws";
     const ws = new WebSocket(wsUrl);
-    ws.onopen = () => setWsConnected(true);
+    ws.onopen = () => { setWsConnected(true); setLiveSavedLogUrl(null); };
     ws.onclose = () => {
       setWsConnected(false);
       wsRef.current = null;
@@ -96,12 +97,25 @@ export default function App() {
       try {
         const raw = JSON.parse(event.data as string) as
           | (GameEvent & { player_names?: string[] })
-          | { type: "error"; message: string };
+          | { type: "error"; message: string }
+          | { type: "log_saved"; json_url?: string; txt_url?: string }
+          | { type: "log_save_error"; message: string };
         if (raw.type === "error") {
           setLiveError(raw.message);
           return;
         }
+        if (raw.type === "log_save_error") {
+          setLiveError(raw.message ?? "ログの保存に失敗しました");
+          return;
+        }
+        if (raw.type === "log_saved") {
+          // ゲームイベントではないので events に追加しない（存在するログは json_url で参照）
+          const base = liveServerUrl.trim().replace(/\/+$/, "");
+          if (raw.json_url) setLiveSavedLogUrl(base + raw.json_url);
+          return;
+        }
         const ev = raw;
+        if (ev.type === "game_start") setLiveSavedLogUrl(null);
         setLog((prev) => {
           if (ev.type === "game_start") {
             const names = ev.player_names ?? DEFAULT_NAMES;
@@ -261,10 +275,15 @@ export default function App() {
                   </>
                 )}
               </div>
-              <button type="button" className="back-link" onClick={() => { disconnectLive(); setSelectSource("none"); }}>
+              <button type="button" className="back-link" onClick={() => { disconnectLive(); setSelectSource("none"); setLiveSavedLogUrl(null); }}>
                 戻る
               </button>
               {liveError && <p className="file-select-error">{liveError}</p>}
+              {liveSavedLogUrl && (
+                <p className="file-select-success">
+                  ログを保存しました: <a href={liveSavedLogUrl} target="_blank" rel="noopener noreferrer">JSONを開く</a>
+                </p>
+              )}
             </>
           )}
         </div>
@@ -290,6 +309,11 @@ export default function App() {
           <span className="progress">
             {Math.max(0, currentIndex + 1)} / {log.events.length}
           </span>
+          {liveSavedLogUrl && (
+            <span className="header-saved-log">
+              ログ保存: <a href={liveSavedLogUrl} target="_blank" rel="noopener noreferrer">JSON</a>
+            </span>
+          )}
         </div>
       </header>
       <div className="app-body">
