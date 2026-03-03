@@ -82,7 +82,7 @@ cd layer4_visualizer/Visualizer && npm run build
 python -m layer4_visualizer.server
 ```
 
-ブラウザで http://localhost:8000 を開き、「リアルタイム」で接続してゲーム開始。
+ブラウザで http://localhost:8000 を開き、「リアルタイム」で接続してゲーム開始。ゲーム終了後、`logs/` にタイムスタンプ付きの `.json` と `.txt` が自動で保存される。
 
 ---
 

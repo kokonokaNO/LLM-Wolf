@@ -17,6 +17,7 @@ import asyncio
 import os
 import sys
 import threading
+from datetime import datetime
 from pathlib import Path
 
 # プロジェクトルートを path に追加（layer4_visualizer/server.py から実行する場合）
@@ -31,6 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from layer1_engine import PLAYER_NAMES
+from layer4_visualizer.replay_log import replay_to_text, write_replay_json
 
 
 class BroadcastingList(list):
@@ -61,6 +63,30 @@ def run_game_thread(mode: str, human: int | None, llm_backend: str, on_event):
             main_module.run_normal(replay_events=replay_events, human_player_id=human)
     except Exception as e:
         on_event({"type": "error", "message": str(e)})
+    finally:
+        # リアルタイム実行でも logs/ に JSON を保存する
+        if replay_events and len(replay_events) > 0:
+            first_ev = replay_events[0]
+            if first_ev.get("type") == "game_start":
+                log_dir = _project_root / "logs"
+                log_dir.mkdir(parents=True, exist_ok=True)
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                json_path = log_dir / f"{timestamp}.json"
+                roles_from_ev = first_ev.get("player_roles", {})
+                player_roles_for_json = {int(k): v for k, v in roles_from_ev.items()}
+                try:
+                    write_replay_json(str(json_path), mode, player_roles_for_json, list(replay_events))
+                    txt_path = log_dir / f"{timestamp}.txt"
+                    data = {
+                        "mode": mode,
+                        "player_roles": {str(k): v for k, v in player_roles_for_json.items()},
+                        "player_names": list(PLAYER_NAMES),
+                        "events": list(replay_events),
+                    }
+                    txt_path.write_text(replay_to_text(data), encoding="utf-8")
+                    on_event({"type": "log_saved", "path": str(json_path), "txt_path": str(txt_path)})
+                except Exception as write_err:
+                    on_event({"type": "log_save_error", "message": str(write_err)})
 
 
 app = FastAPI(title="人狼ゲーム リアルタイムサーバー")
