@@ -3,7 +3,14 @@
 Resource と Tool でゲーム中の議論ログを公開する。
 """
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.fastmcp import FastMCP
+except ModuleNotFoundError:
+    import sys
+    print("エラー: mcp がインストールされていません。", file=sys.stderr)
+    print("  現在の環境（例: venv_llama）で次を実行してください:", file=sys.stderr)
+    print('  pip install "mcp[cli]"', file=sys.stderr)
+    sys.exit(1)
 
 from .conversation_log_store import load_log, format_log_as_text
 
