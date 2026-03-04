@@ -13,5 +13,5 @@ layer4_visualizer/Visualizer/public/assets/sprites/seer.png
 layer4_visualizer/Visualizer/public/assets/sprites/hunter.png
 layer4_visualizer/Visualizer/public/assets/sprites/madman.png
 layer4_visualizer/Visualizer/public/assets/sprites/medium.png
-__pycache__/*
+*/__pycache__/*
 .werewolf_discussion.db
