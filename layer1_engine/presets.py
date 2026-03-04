@@ -4,6 +4,7 @@
 """
 
 import csv
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -36,8 +37,13 @@ def _presets_csv_path() -> Path:
     return Path(__file__).resolve().parent.parent / "presets.csv"
 
 
+def _warn_presets(msg: str) -> None:
+    """presets.csv の警告を stderr に出力。"""
+    print("presets.csv: " + msg, file=sys.stderr)
+
+
 def _load_presets_from_csv() -> "dict[str, Preset]":
-    """presets.csv からプリセットを読み込む。不正行はスキップ。"""
+    """presets.csv からプリセットを読み込む。不正行はスキップし、理由を stderr に出力。"""
     from .roles import Role, role_from_string
 
     out: dict[str, Preset] = {}
@@ -55,16 +61,20 @@ def _load_presets_from_csv() -> "dict[str, Preset]":
                 num_players = int((row.get("num_players") or "0").strip())
                 roles_str = (row.get("roles") or "").strip()
             except (ValueError, TypeError):
+                _warn_presets("プリセット '{}': num_players のパースに失敗しました。スキップしました。".format((row.get("id") or "?").strip() or "?"))
                 continue
             if not pid or num_players < 1:
+                _warn_presets("プリセット '{}': id が空または num_players が 1 未満です。スキップしました。".format(pid or "?"))
                 continue
             role_names = [s.strip() for s in roles_str.split(",") if s.strip()]
             if len(role_names) != num_players:
+                _warn_presets("プリセット '{}': 役職数({}) が num_players({}) と一致しません。スキップしました。".format(pid, len(role_names), num_players))
                 continue
             roles: list[Role] = []
             for rn in role_names:
                 r = role_from_string(rn)
                 if r is None:
+                    _warn_presets("プリセット '{}': 不明な役職名 '{}'。スキップしました。".format(pid, rn))
                     roles.clear()
                     break
                 roles.append(r)

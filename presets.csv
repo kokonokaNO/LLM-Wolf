@@ -1,2 +1,4 @@
 id,name,num_players,roles
 normal,normal,8,"村人,村人,占い師,霊媒師,狩人,人狼,人狼,狂人"
+one_night,one_night,4,"村人,村人,占い師,人狼"
+two_night,two_night,5,"村人,村人,占い師,狂人,人狼"
