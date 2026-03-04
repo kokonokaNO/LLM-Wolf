@@ -10,12 +10,14 @@ from typing import Optional
 from .roles import Role, is_village_side, ONE_NIGHT_ROLES, NORMAL_8_ROLES
 
 
-def shuffle_roles(roles: list[Role] | None = None, mode: str = "onenight") -> list[Role]:
-    """役職をシャッフルして返す。mode が normal なら 8人用。"""
+def shuffle_roles(roles: list[Role] | None = None, mode: str | None = None) -> list[Role]:
+    """役職をシャッフルして返す。roles を渡すか、mode で onenight / normal を指定。"""
     if roles is not None:
         r = list(roles)
+    elif mode == "normal":
+        r = list(NORMAL_8_ROLES)
     else:
-        r = list(NORMAL_8_ROLES if mode == "normal" else ONE_NIGHT_ROLES)
+        r = list(ONE_NIGHT_ROLES)
     random.shuffle(r)
     return r
 

@@ -63,11 +63,13 @@ def run_stdio() -> None:
 
 def run_http(host: str = "127.0.0.1", port: int = 8001) -> None:
     """Streamable HTTP でサーバーを起動（開発・検証用）。"""
-    # この環境の FastMCP.run() は host/port を受け取らないため、
-    # Settings を更新してから起動する。
-    mcp.settings.host = host
-    mcp.settings.port = port
-    mcp.run(transport="streamable-http")
+    try:
+        mcp.run(transport="streamable-http", host=host, port=port)
+    except TypeError:
+        # 古い mcp では host/port を run() に渡せない場合がある
+        mcp.settings.host = host
+        mcp.settings.port = port
+        mcp.run(transport="streamable-http")
 
 
 if __name__ == "__main__":

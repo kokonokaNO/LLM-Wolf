@@ -1,6 +1,6 @@
 # 人狼ゲーム（LLMエージェント）
 
-人狼ゲーム研究向けの LLM エージェント実装。ワンナイト人狼（4人）と通常人狼（8人）をサポート。
+人狼ゲーム研究向けの LLM エージェント実装。基本ルールはnormal。人数・役職はプリセット（ワンナイト4人・normalなど）で指定。
 
 ---
 
@@ -31,10 +31,10 @@ python main.py
 
 | コマンド | 説明 |
 |----------|------|
-| `python main.py` | ワンナイト人狼（4人・既定） |
-| `python main.py --mode onenight` | 同上 |
-| `python main.py --mode normal` | 通常人狼（8人） |
-| `python main.py --mode normal --human 0` | 8人モードでプレイヤー0を人間が操作 |
+| `python main.py` | プリセット onenight（ワンナイト4人・既定） |
+| `python main.py --preset onenight` | 同上 |
+| `python main.py --preset normal` | normal（複数日・昼→処刑→夜） |
+| `python main.py --preset normal --human 0` | normalでプレイヤー0を人間が操作 |
 | `python main.py --no-log` | ログを保存しない |
 | `python main.py --log-dir パス` | ログ保存先を指定（既定は `logs/`） |
 

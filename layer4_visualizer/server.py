@@ -47,22 +47,23 @@ class BroadcastingList(list):
         self._on_append(item)
 
 
-def run_game_thread(mode: str, human: int | None, llm_backend: str, ollama_model: str, on_event):
-    """別スレッドでゲームを実行し、各イベントを on_event(ev) で渡す。llm_backend は 'ollama' または 'openai'。ollama_model は Ollama 使用時のモデル名。"""
+def run_game_thread(preset_id: str, human: int | None, llm_backend: str, ollama_model: str, on_event):
+    """別スレッドでゲームを実行し、各イベントを on_event(ev) で渡す。preset_id はプリセットID（onenight, normal 等）。"""
     import importlib
+    from layer1_engine import get_preset
     os.environ["LLM_BACKEND"] = (llm_backend or "ollama").lower()
     if (llm_backend or "ollama").lower() == "ollama" and ollama_model:
         os.environ["OLLAMA_MODEL"] = ollama_model
     import layer2_control.agent as agent_module
-    importlib.reload(agent_module)  # スレッドごとの llm_backend / OLLAMA_MODEL を反映
+    importlib.reload(agent_module)
     import main as main_module
-
+    preset = get_preset(preset_id)
     replay_events = BroadcastingList(on_append=on_event)
     try:
-        if mode == "onenight":
-            main_module.run_onenight(replay_events=replay_events)
+        if preset.single_day:
+            main_module.run_onenight(replay_events=replay_events, preset=preset)
         else:
-            main_module.run_normal(replay_events=replay_events, human_player_id=human)
+            main_module.run_normal(replay_events=replay_events, human_player_id=human, preset=preset)
     except Exception as e:
         on_event({"type": "error", "message": str(e)})
     finally:
@@ -79,10 +80,10 @@ def run_game_thread(mode: str, human: int | None, llm_backend: str, ollama_model
                 roles_from_ev = first_ev.get("player_roles", {})
                 player_roles_for_json = {int(k): v for k, v in roles_from_ev.items()}
                 try:
-                    write_replay_json(str(json_path), mode, player_roles_for_json, list(replay_events))
+                    write_replay_json(str(json_path), preset_id, player_roles_for_json, list(replay_events))
                     txt_path = log_dir / txt_filename
                     data = {
-                        "mode": mode,
+                        "preset": preset_id,
                         "player_roles": {str(k): v for k, v in player_roles_for_json.items()},
                         "player_names": list(PLAYER_NAMES),
                         "events": list(replay_events),
@@ -158,7 +159,8 @@ async def websocket_endpoint(websocket: WebSocket):
 
 
 class StartBody(BaseModel):
-    mode: str = "normal"
+    preset: str | None = None  # プリセットID（onenight, normal）。未指定時は mode で互換
+    mode: str = "normal"       # 互換用。preset 未指定時: normal→normal, onenight→onenight
     human: int | None = None
     llm_backend: str = "ollama"
     ollama_model: str = "qwen2.5:7b"
@@ -166,15 +168,19 @@ class StartBody(BaseModel):
 
 @app.post("/api/start")
 async def api_start(body: StartBody):
-    """ゲームを開始する。body: { "mode": "normal"|"onenight", "human": null|0-7, "llm_backend": "ollama"|"openai", "ollama_model": "qwen2.5:7b"|"qwen3.5:4b" 等 }"""
-    mode = body.mode or "normal"
+    """ゲームを開始する。body: { "preset": "onenight"|"normal", "human": null|0-7, "llm_backend", "ollama_model" }"""
+    from layer1_engine import get_preset, list_preset_ids
+    preset_id = body.preset or ("normal" if (body.mode or "normal") == "normal" else "onenight")
     human = body.human
     llm_backend = (body.llm_backend or "ollama").lower()
     ollama_model = (body.ollama_model or "qwen2.5:7b").strip()
-    if mode not in ("onenight", "normal"):
-        return {"ok": False, "error": "mode must be onenight or normal"}
-    if human is not None and (human < 0 or human > 7):
-        return {"ok": False, "error": "human must be null or 0-7"}
+    if preset_id not in list_preset_ids():
+        return {"ok": False, "error": "preset must be one of: " + ", ".join(list_preset_ids())}
+    preset = get_preset(preset_id)
+    if human is not None and (human < 0 or human >= preset.num_players):
+        return {"ok": False, "error": "human must be null or 0-{}".format(preset.num_players - 1)}
+    if human is not None and preset.single_day:
+        return {"ok": False, "error": "human は複数日プリセット（normal）で利用してください"}
     if llm_backend not in ("ollama", "openai"):
         return {"ok": False, "error": "llm_backend must be ollama or openai"}
 
@@ -185,7 +191,7 @@ async def api_start(body: StartBody):
 
     thread = threading.Thread(
         target=run_game_thread,
-        args=(mode, human, llm_backend, ollama_model, on_event),
+        args=(preset_id, human, llm_backend, ollama_model, on_event),
         daemon=True,
     )
     thread.start()

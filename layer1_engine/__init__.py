@@ -21,6 +21,7 @@ from .game import (
 )
 from .context import GameContext, SpeechEntry
 from .player_names import player_name, PLAYER_NAMES
+from .presets import Preset, PRESETS, get_preset, list_preset_ids
 
 __all__ = [
     "Role",
@@ -40,4 +41,8 @@ __all__ = [
     "SpeechEntry",
     "player_name",
     "PLAYER_NAMES",
+    "Preset",
+    "PRESETS",
+    "get_preset",
+    "list_preset_ids",
 ]
