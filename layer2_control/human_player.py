@@ -228,12 +228,12 @@ def get_persona_seer_result_for_claim(player_ids: list[int], agent_id: int) -> s
     """騙りで占い師を名乗るとき、公表する占い結果を人間に入力させる。"""
     others = [i for i in player_ids if i != agent_id]
     if not others:
-        return f"{player_name(0)}は人狼ではない"
-    print("騙りで占い師を名乗る場合、公表する占い結果を入力してください（例: ダイアナは人狼）。")
+        return f"{player_name(0)}は人狼でない"
+    print("騙りで占い師を名乗る場合、公表する占い結果を入力してください（例: ダイアナは人狼である、または ダイアナは人狼でない）。")
     line = input("占い結果: ").strip()
     if line:
         return line
     import random
     target = random.choice(others)
-    result = random.choice(["人狼", "人狼ではない"])
+    result = random.choice(["人狼である", "人狼でない"])
     return f"{player_name(target)}は{result}"

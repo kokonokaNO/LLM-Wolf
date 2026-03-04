@@ -315,10 +315,10 @@ def run_game(replay_events: list | None = None, human_player_id: int | None = No
             white_others = [j for j in player_ids if j != i and is_village_side(player_roles[j])]
             if white_others:
                 told = random.choice(white_others)
-                seer_result_by_player[i] = f"{player_name(told)}は白（村人側）です。"
-                _ev(replay_events, type="seer_initial_normal", seer_id=i, message=f"{player_name(told)}は白")
+                seer_result_by_player[i] = f"{player_name(told)}は人狼でない。"
+                _ev(replay_events, type="seer_initial_normal", seer_id=i, message=f"{player_name(told)}は人狼でない")
                 if human_player_id is None or i == human_player_id:
-                    print(f"  [ゲーム開始] 占い師({player_name(i)})に「{player_name(told)}は白」を告げました。\n")
+                    print(f"  [ゲーム開始] 占い師({player_name(i)})に「{player_name(told)}は人狼でない」を告げました。\n")
             break
 
     _rules_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Normal", "RULES.md")
@@ -368,11 +368,11 @@ def run_game(replay_events: list | None = None, human_player_id: int | None = No
         alive.discard(executed_id)
         ctx.add_executed(day_phase, executed_id)
         exec_black = player_roles[executed_id] == Role.WEREWOLF
-        exec_result = "黒" if exec_black else "白"
+        exec_result = "人狼である" if exec_black else "人狼でない"
         for i in alive:
             if player_roles[i] == Role.MEDIUM:
                 prev = ctx.medium_result_by_player.get(i, "")
-                ctx.medium_result_by_player[i] = prev + f"\n処刑者{player_name(executed_id)}は{exec_result}です"
+                ctx.medium_result_by_player[i] = prev + f"\n処刑者{player_name(executed_id)}は{exec_result}。"
                 _ev(replay_events, type="medium", day=day_phase, executed=executed_id, result=exec_result, recipient=i)
                 if human_player_id is None or i == human_player_id:
                     print(f"  [霊媒] {player_name(i)}に「処刑者{player_name(executed_id)}は{exec_result}」を伝えました。")
@@ -390,9 +390,9 @@ def run_game(replay_events: list | None = None, human_player_id: int | None = No
                     continue
                 target = (human_player_module.get_seer_target(i, others, ctx)
                           if i == human_player_id else agent_module.get_seer_target(i, others, ctx))
-                result = "黒" if player_roles[target] == Role.WEREWOLF else "白"
+                result = "人狼である" if player_roles[target] == Role.WEREWOLF else "人狼でない"
                 prev = ctx.seer_result_by_player.get(i, "")
-                ctx.seer_result_by_player[i] = prev + f"\n昨夜の占い: {player_name(target)}は{result}"
+                ctx.seer_result_by_player[i] = prev + f"\n昨夜の占い: {player_name(target)}は{result}。"
                 _ev(replay_events, type="night_seer", day=day_phase, seer_id=i, target=target, result=result)
                 if human_player_id is None or i == human_player_id:
                     print(f"  [占い] {player_name(i)}が{player_name(target)}を占う → {result}")

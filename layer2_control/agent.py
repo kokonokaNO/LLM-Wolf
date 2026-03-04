@@ -119,7 +119,7 @@ def _build_system_prompt(
     # 役職別の促し
     if role == Role.SEER:
         parts.append(
-            "【占い師】積極的にCO（役職を明かす）し、占い結果を公表してください。村人陣営の情報役として、黒白の情報を議論に役立ててください。"
+            "【占い師】積極的にCO（役職を明かす）し、占い結果を公表してください。村人陣営の情報役として、人狼である/人狼でないの情報を議論に役立ててください。"
         )
     elif role == Role.HUNTER:
         parts.append(
@@ -128,7 +128,7 @@ def _build_system_prompt(
     elif role == Role.MEDIUM:
         parts.append(
             "【霊媒師】自分が疑われているときは、CO（霊媒師であると明かす）して弁解することを検討してください。"
-            "また、処刑者の黒白を知っている場合は、霊媒結果を公表して議論に役立ててください。"
+            "また、処刑者が人狼であるか人狼でないかを知っている場合は、霊媒結果を公表して議論に役立ててください。"
         )
     elif role == Role.MADMAN:
         parts.append(
@@ -258,9 +258,9 @@ def fabricate_persona_seer_result(player_ids: list[int], agent_id: int) -> str:
     """騙り用の占い師ペルソナに渡す虚偽の占い結果を1件生成する。"""
     others = [i for i in player_ids if i != agent_id]
     if not others:
-        return f"{player_name(0)}は人狼ではない"
+        return f"{player_name(0)}は人狼でない"
     target = random.choice(others)
-    result = random.choice(["人狼", "人狼ではない"])
+    result = random.choice(["人狼である", "人狼でない"])
     return f"{player_name(target)}は{result}"
 
 
@@ -464,7 +464,7 @@ def get_vote(
     content = (
         "参照情報:\n" + log_text + "\n\n"
         "投票は人狼だと思う人を処刑するためのものです。投票先は生存者のみです（選択肢が生存者です）。\n"
-        "処刑するべき人（人狼と疑う・黒だと思う）のプレイヤー番号を1つだけ数字で答えてください。\n"
+        "処刑するべき人（人狼と疑う・人狼だと思う）のプレイヤー番号を1つだけ数字で答えてください。\n"
         "選択肢（生存者）: " + ids_str + "\n"
         "自分自身には投票できません。番号のみを書いてください（例: 3）。「1.」「2.」のような箇条書き番号は使わず、処刑したいプレイヤーの番号だけを書いてください。"
     )
