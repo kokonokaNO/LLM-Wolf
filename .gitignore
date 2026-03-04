@@ -17,3 +17,7 @@ __pycache__/*
 .werewolf_discussion.json
 .werewolf_discussion.db
 .cursor/
+layer1_engine/__pycache__/*
+layer2_control/__pycache__/*
+layer3_cognition/__pycache__/*
+layer4_visualizer/__pycache__/*
