@@ -48,7 +48,7 @@ class BroadcastingList(list):
 
 
 def run_game_thread(preset_id: str, human: int | None, llm_backend: str, ollama_model: str, on_event):
-    """別スレッドでゲームを実行し、各イベントを on_event(ev) で渡す。preset_id はプリセットID（onenight, normal 等）。"""
+    """別スレッドでゲームを実行し、各イベントを on_event(ev) で渡す。preset_id はプリセットID（normal や presets.csv で定義したID）。"""
     import importlib
     from layer1_engine import get_preset
     os.environ["LLM_BACKEND"] = (llm_backend or "ollama").lower()
@@ -60,10 +60,7 @@ def run_game_thread(preset_id: str, human: int | None, llm_backend: str, ollama_
     preset = get_preset(preset_id)
     replay_events = BroadcastingList(on_append=on_event)
     try:
-        if preset.single_day:
-            main_module.run_onenight(replay_events=replay_events, preset=preset)
-        else:
-            main_module.run_normal(replay_events=replay_events, human_player_id=human, preset=preset)
+        main_module.run_normal(replay_events=replay_events, human_player_id=human, preset=preset)
     except Exception as e:
         on_event({"type": "error", "message": str(e)})
     finally:
@@ -159,8 +156,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
 
 class StartBody(BaseModel):
-    preset: str | None = None  # プリセットID（onenight, normal）。未指定時は mode で互換
-    mode: str = "normal"       # 互換用。preset 未指定時: normal→normal, onenight→onenight
+    preset: str | None = None  # プリセットID（normal や presets.csv で定義したID）。未指定時は normal
     human: int | None = None
     llm_backend: str = "ollama"
     ollama_model: str = "qwen2.5:7b"
@@ -168,9 +164,9 @@ class StartBody(BaseModel):
 
 @app.post("/api/start")
 async def api_start(body: StartBody):
-    """ゲームを開始する。body: { "preset": "onenight"|"normal", "human": null|0-7, "llm_backend", "ollama_model" }"""
+    """ゲームを開始する。body: { "preset": "normal" 等, "human": null|0-7, "llm_backend", "ollama_model" }"""
     from layer1_engine import get_preset, list_preset_ids
-    preset_id = body.preset or ("normal" if (body.mode or "normal") == "normal" else "onenight")
+    preset_id = body.preset or "normal"
     human = body.human
     llm_backend = (body.llm_backend or "ollama").lower()
     ollama_model = (body.ollama_model or "qwen2.5:7b").strip()
@@ -179,8 +175,6 @@ async def api_start(body: StartBody):
     preset = get_preset(preset_id)
     if human is not None and (human < 0 or human >= preset.num_players):
         return {"ok": False, "error": "human must be null or 0-{}".format(preset.num_players - 1)}
-    if human is not None and preset.single_day:
-        return {"ok": False, "error": "human は複数日プリセット（normal）で利用してください"}
     if llm_backend not in ("ollama", "openai"):
         return {"ok": False, "error": "llm_backend must be ollama or openai"}
 

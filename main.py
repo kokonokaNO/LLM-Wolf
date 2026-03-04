@@ -1,7 +1,7 @@
 """
 人狼ゲーム: 基本ルールはnormal。人数・役職はプリセットで指定。
-  --preset ID     プリセット（例: onenight=ワンナイト4人, normal=normal）。省略時は onenight。
-  --human ID      複数日プリセット（normal）でプレイヤーIDを人間が操作（0〜7）。
+  --preset ID     プリセット（例: normal）。省略時は normal。presets.csv で追加可能。
+  --human ID      複数日プリセットでプレイヤーIDを人間が操作（0〜7）。
   --with-mcp      MCP サーバーをサブプロセスで起動してからゲームを実行。
 
 ログ: 実行内容を logs/ に保存。--log-dir / --no-log。LLM: LLM_BACKEND, OLLAMA_MODEL, OPENAI_API_KEY。MCP: MCP_SERVER_URL。
@@ -293,7 +293,7 @@ class Tee:
 def run_game(replay_events: list | None = None, human_player_id: int | None = None, preset=None):
     """共通ゲームロジック。プリセットで人数・役職・単日/複数日を指定。"""
     if preset is None:
-        preset = get_preset("onenight")
+        preset = get_preset("normal")
     player_ids = list(range(preset.num_players))
     roles = shuffle_roles(roles=preset.roles)
     player_roles = {i: roles[i] for i in player_ids}
@@ -310,35 +310,22 @@ def run_game(replay_events: list | None = None, human_player_id: int | None = No
             print(f"  {player_name(i)}: {role_display_name(player_roles[i])}")
 
     seer_result_by_player: dict[int, str] = {}
-    if preset.single_day:
-        for i in player_ids:
-            if player_roles[i] == Role.SEER:
-                other_ids = [j for j in player_ids if j != i]
-                target = agent_module.get_seer_target(i, other_ids)
-                target_role = player_roles[target]
-                result = "人狼" if target_role == Role.WEREWOLF else "人狼ではない"
-                seer_result_by_player[i] = f"{player_name(target)}は{result}"
-                _ev(replay_events, type="seer_initial", seer_id=i, target=target, result=result)
-                print(f"\n[夜] 占い師({player_name(i)})が{player_name(target)}を占いました → {result}（結果は占い師のみ知る）")
-                break
-    else:
-        for i in player_ids:
-            if player_roles[i] == Role.SEER:
-                white_others = [j for j in player_ids if j != i and is_village_side(player_roles[j])]
-                if white_others:
-                    told = random.choice(white_others)
-                    seer_result_by_player[i] = f"{player_name(told)}は白（村人側）です。"
-                    _ev(replay_events, type="seer_initial_normal", seer_id=i, message=f"{player_name(told)}は白")
-                    if human_player_id is None or i == human_player_id:
-                        print(f"  [ゲーム開始] 占い師({player_name(i)})に「{player_name(told)}は白」を告げました。\n")
-                break
+    for i in player_ids:
+        if player_roles[i] == Role.SEER:
+            white_others = [j for j in player_ids if j != i and is_village_side(player_roles[j])]
+            if white_others:
+                told = random.choice(white_others)
+                seer_result_by_player[i] = f"{player_name(told)}は白（村人側）です。"
+                _ev(replay_events, type="seer_initial_normal", seer_id=i, message=f"{player_name(told)}は白")
+                if human_player_id is None or i == human_player_id:
+                    print(f"  [ゲーム開始] 占い師({player_name(i)})に「{player_name(told)}は白」を告げました。\n")
+            break
 
+    _rules_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Normal", "RULES.md")
     rules_text: str | None = None
-    if not preset.single_day:
-        _rules_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Normal", "RULES.md")
-        if os.path.isfile(_rules_path):
-            with open(_rules_path, encoding="utf-8") as f:
-                rules_text = f.read()
+    if os.path.isfile(_rules_path):
+        with open(_rules_path, encoding="utf-8") as f:
+            rules_text = f.read()
     ctx = GameContext(
         player_ids=player_ids,
         player_roles=player_roles,
@@ -348,31 +335,6 @@ def run_game(replay_events: list | None = None, human_player_id: int | None = No
     claiming: dict[int, Role | None] = {}
     persona_seer_result_by_player: dict[int, str] = {}
 
-    if preset.single_day:
-        print("\n--- 議論（手札制・ターン入札）---")
-        surv = "、".join(f"{player_name(i)}（{role_display_name(player_roles[i])}）" for i in player_ids)
-        print(f"  生存者: {surv}")
-        votes, reasons = _run_day_phase(1, player_ids, ctx, human_player_id, player_ids, player_roles, replay_events, claiming, persona_seer_result_by_player, do_pseudo_vote=False)
-        print("\n--- 投票 ---")
-        for i in player_ids:
-            print(f"  {player_name(i)} → {player_name(votes[i])}に投票（理由: {reasons[i]}）")
-        executed_id = resolve_vote(votes, tie_random=False)
-        _ev(replay_events, type="vote", votes={str(k): v for k, v in votes.items()}, reasons={str(k): v for k, v in reasons.items()}, executed=executed_id)
-        if executed_id is None:
-            print("\n最多得票が同点のため、処刑者は決まらず村人陣営の敗北です。")
-        else:
-            print(f"\n処刑: {player_name(executed_id)}（{role_display_name(player_roles[executed_id])}）")
-        winner_side = judge_winner(executed_id, player_roles)
-        print(f"\n=== 結果: {winner_side}陣営の勝利 ===")
-        results = [{"player_id": i, "role": role_display_name(player_roles[i]), "result": "勝ち" if player_won(i, player_roles, winner_side) else "負け"} for i in player_ids]
-        _ev(replay_events, type="game_end", winner=winner_side, results=results)
-        print("\n--- ゲーム終了（役職・勝敗の公開）---")
-        for i in player_ids:
-            won = player_won(i, player_roles, winner_side)
-            print(f"  {player_name(i)}: {role_display_name(player_roles[i])} … {'勝ち' if won else '負け'}")
-        return
-
-    # 複数日
     alive = set(player_ids)
     winner_side: str | None = None
     day_phase = 1
@@ -490,15 +452,8 @@ def run_game(replay_events: list | None = None, human_player_id: int | None = No
         print(f"  {player_name(i)}: {role_display_name(player_roles[i])} … {'勝ち' if won else '負け'}")
 
 
-def run_onenight(replay_events: list | None = None, preset=None):
-    """1日のみのゲーム。run_game の単日分岐。"""
-    if preset is None:
-        preset = get_preset("onenight")
-    run_game(replay_events=replay_events, human_player_id=None, preset=preset)
-
-
 def run_normal(replay_events: list | None = None, human_player_id: int | None = None, preset=None):
-    """複数日のゲーム。run_game の複数日分岐。preset で人数・役職を指定。"""
+    """ゲーム実行。preset で人数・役職を指定。昼→処刑→夜のループで進行し、人数に応じて自然に終了。"""
     if preset is None:
         preset = get_preset("normal")
     run_game(replay_events=replay_events, human_player_id=human_player_id, preset=preset)
@@ -506,7 +461,7 @@ def run_normal(replay_events: list | None = None, human_player_id: int | None = 
 
 def main():
     parser = argparse.ArgumentParser(description="人狼ゲーム（基本ルール: normal。プリセットで人数・役職を指定）")
-    parser.add_argument("--preset", choices=list_preset_ids(), default="onenight", metavar="ID", help="プリセット: onenight=ワンナイト4人, normal=normal。既定: onenight")
+    parser.add_argument("--preset", choices=list_preset_ids(), default="normal", metavar="ID", help="プリセット（presets.csv で追加可能）。既定: normal")
     parser.add_argument("--human", type=int, default=None, metavar="ID", help="複数日プリセット（normal）でプレイヤーIDを人間が操作（例: --human 0）")
     parser.add_argument("--log-dir", default=None, help="ログ保存先ディレクトリ（省略時はプロジェクト直下の logs/）")
     parser.add_argument("--no-log", action="store_true", help="ログをファイルに保存しない")
@@ -521,8 +476,6 @@ def main():
     if args.human is not None:
         if args.human < 0 or args.human >= preset.num_players:
             parser.error("--human は 0〜{} のプレイヤーIDを指定してください".format(preset.num_players - 1))
-        if preset.single_day:
-            parser.error("--human は複数日プリセット（normalなど）で利用してください")
 
     log_path: str | None = None
     json_path: str | None = None
@@ -564,10 +517,7 @@ def main():
             print("MCPサーバー: 未接続 ({})。会話ログはゲーム内コンテキストから取得します。".format(mcp_url))
         print()
 
-        if preset.single_day:
-            run_onenight(replay_events=replay_events, preset=preset)
-        else:
-            run_normal(replay_events=replay_events, human_player_id=args.human, preset=preset)
+        run_normal(replay_events=replay_events, human_player_id=args.human, preset=preset)
     finally:
         if mcp_proc is not None:
             mcp_proc.terminate()

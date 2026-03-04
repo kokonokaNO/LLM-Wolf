@@ -7,17 +7,15 @@
 import random
 from typing import Optional
 
-from .roles import Role, is_village_side, ONE_NIGHT_ROLES, NORMAL_8_ROLES
+from .roles import Role, is_village_side, NORMAL_8_ROLES
 
 
 def shuffle_roles(roles: list[Role] | None = None, mode: str | None = None) -> list[Role]:
-    """役職をシャッフルして返す。roles を渡すか、mode で onenight / normal を指定。"""
+    """役職をシャッフルして返す。roles を渡す（通常は preset.roles）。mode は後方互換用で normal 時のみ使用。"""
     if roles is not None:
         r = list(roles)
-    elif mode == "normal":
-        r = list(NORMAL_8_ROLES)
     else:
-        r = list(ONE_NIGHT_ROLES)
+        r = list(NORMAL_8_ROLES)
     random.shuffle(r)
     return r
 

@@ -39,9 +39,6 @@ def role_from_string(s: str) -> Role | None:
     return None
 
 
-# ワンナイト人狼 4人用（OneNight/ 参照）
-ONE_NIGHT_ROLES = [Role.WEREWOLF, Role.MADMAN, Role.SEER, Role.VILLAGER]
-
 # 通常人狼 8人用（Normal/RULES_ja.md 参照: 村人2, 占い師1, 霊媒師1, 狩人1, 人狼2, 狂人1）
 NORMAL_8_ROLES = [
     Role.VILLAGER, Role.VILLAGER,

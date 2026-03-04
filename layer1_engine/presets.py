@@ -1,11 +1,9 @@
 """
-人数・役職のプリセット。基本ルールはnormal（昼→処刑→夜のサイクル）。
-single_day=True のプリセットは「1日のみ」で議論→投票→結果とする（ワンナイト系）。
+人数・役職のプリセット。昼→処刑→夜のサイクルで進行（人数に応じて自然に終了）。
 プリセットは presets.csv（プロジェクトルート）で上書き・追加できる。
 """
 
 import csv
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -21,7 +19,6 @@ class Preset:
     name: str
     num_players: int
     roles: "list[Role]"
-    single_day: bool
 
 
 def get_preset(preset_id: str) -> Preset:
@@ -37,11 +34,6 @@ def list_preset_ids() -> list[str]:
 def _presets_csv_path() -> Path:
     """presets.csv のパス（プロジェクトルート）。"""
     return Path(__file__).resolve().parent.parent / "presets.csv"
-
-
-def _parse_single_day(s: str) -> bool:
-    s = (s or "").strip().lower()
-    return s in ("1", "true", "yes", "on")
 
 
 def _load_presets_from_csv() -> "dict[str, Preset]":
@@ -61,7 +53,6 @@ def _load_presets_from_csv() -> "dict[str, Preset]":
                 pid = (row.get("id") or "").strip()
                 name = (row.get("name") or pid)
                 num_players = int((row.get("num_players") or "0").strip())
-                single_day = _parse_single_day(row.get("single_day") or "false")
                 roles_str = (row.get("roles") or "").strip()
             except (ValueError, TypeError):
                 continue
@@ -79,27 +70,19 @@ def _load_presets_from_csv() -> "dict[str, Preset]":
                 roles.append(r)
             if len(roles) != num_players:
                 continue
-            out[pid] = Preset(id=pid, name=name, num_players=num_players, roles=roles, single_day=single_day)
+            out[pid] = Preset(id=pid, name=name, num_players=num_players, roles=roles)
     return out
 
 
 # 遅延参照のため、presets の実体は roles 読み込み後に定義する
 def _build_presets() -> dict[str, Preset]:
-    from .roles import Role, ONE_NIGHT_ROLES, NORMAL_8_ROLES
+    from .roles import NORMAL_8_ROLES
     base = {
-        "onenight": Preset(
-            id="onenight",
-            name="ワンナイト（4人）",
-            num_players=4,
-            roles=ONE_NIGHT_ROLES,
-            single_day=True,
-        ),
         "normal": Preset(
             id="normal",
             name="normal",
             num_players=8,
             roles=NORMAL_8_ROLES,
-            single_day=False,
         ),
     }
     csv_presets = _load_presets_from_csv()

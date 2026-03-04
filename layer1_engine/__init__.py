@@ -8,7 +8,6 @@ from .roles import (
     role_from_string,
     is_village_side,
     faction_name,
-    ONE_NIGHT_ROLES,
     NORMAL_8_ROLES,
 )
 from .game import (
@@ -29,7 +28,6 @@ __all__ = [
     "role_from_string",
     "is_village_side",
     "faction_name",
-    "ONE_NIGHT_ROLES",
     "NORMAL_8_ROLES",
     "shuffle_roles",
     "resolve_vote",

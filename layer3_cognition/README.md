@@ -47,7 +47,7 @@ python -m layer3_cognition.mcp_server http 8001
 ### 利用フロー
 
 1. **MCP サーバーを先に起動**（例: `python -m layer3_cognition.mcp_server http 8001`）。
-2. ゲーム実行: `python main.py --mode onenight` など。発言のたびに `.werewolf_discussion.db` が更新される。
+2. ゲーム実行: `python main.py --preset normal` など。発言のたびに `.werewolf_discussion.db` が更新される。
 3. **L2 エージェント**は会話ログを MCP 経由で取得する。サーバーが動いていれば `get_discussion_log` / `get_discussion_log_for_day` を呼び、未起動時は従来どおり `GameContext` にフォールバックする。
 4. その他の MCP クライアント（Claude Desktop など）で Resource `werewolf://discussion` を読むか、Tool `get_discussion_log` を呼んでも同じログを取得できる。
 

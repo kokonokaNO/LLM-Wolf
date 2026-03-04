@@ -31,10 +31,10 @@ python main.py
 
 | コマンド | 説明 |
 |----------|------|
-| `python main.py` | プリセット onenight（ワンナイト4人・既定） |
-| `python main.py --preset onenight` | 同上 |
-| `python main.py --preset normal` | normal（複数日・昼→処刑→夜） |
-| `python main.py --preset normal --human 0` | normalでプレイヤー0を人間が操作 |
+| `python main.py` | プリセット normal（8人・複数日・既定） |
+| `python main.py --preset normal` | 同上 |
+| `python main.py --preset normal --human 0` | normal でプレイヤー0を人間が操作 |
+| `presets.csv` に追加 | 人数・役職のプリセットをCSVで追加可能 |
 | `python main.py --no-log` | ログを保存しない |
 | `python main.py --log-dir パス` | ログ保存先を指定（既定は `logs/`） |
 

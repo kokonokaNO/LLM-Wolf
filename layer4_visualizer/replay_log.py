@@ -40,7 +40,7 @@ def _name_for_id(data: dict[str, Any], player_id: int) -> str:
     return f"プレイヤー{player_id}"
 
 
-_PRESET_LABELS = {"onenight": "ワンナイト（4人）", "normal": "normal"}
+_PRESET_LABELS = {"normal": "normal"}
 
 
 def replay_to_text(data: dict[str, Any]) -> str:
