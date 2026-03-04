@@ -162,6 +162,19 @@ class StartBody(BaseModel):
     ollama_model: str = "qwen2.5:7b"
 
 
+@app.get("/api/presets")
+def api_presets():
+    """利用可能なプリセット一覧を返す。"""
+    from layer1_engine import get_preset, list_preset_ids
+    ids = list_preset_ids()
+    return {
+        "presets": [
+            {"id": pid, "name": get_preset(pid).name, "num_players": get_preset(pid).num_players}
+            for pid in ids
+        ],
+    }
+
+
 @app.post("/api/start")
 async def api_start(body: StartBody):
     """ゲームを開始する。body: { "preset": "normal" 等, "human": null|0-7, "llm_backend", "ollama_model" }"""

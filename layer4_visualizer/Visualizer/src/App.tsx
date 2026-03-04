@@ -47,6 +47,8 @@ export default function App() {
   const [liveLlmBackend, setLiveLlmBackend] = useState<"ollama" | "openai">("ollama");
   const [liveOllamaModel, setLiveOllamaModel] = useState<string>("qwen2.5:7b");
   const [liveHuman, setLiveHuman] = useState<number | null>(null);
+  const [livePreset, setLivePreset] = useState<string>("normal");
+  const [livePresets, setLivePresets] = useState<{ id: string; name: string; num_players: number }[]>([]);
 
   const [selectSource, setSelectSource] = useState<SelectSource>("none");
   const [liveServerUrl, setLiveServerUrl] = useState(
@@ -187,7 +189,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode: "normal",
+          preset: livePreset,
           human: liveHuman,
           llm_backend: liveLlmBackend,
           ollama_model: liveOllamaModel,
@@ -200,7 +202,27 @@ export default function App() {
     } catch (e) {
       setLiveError((e as Error).message ?? "リクエストに失敗しました");
     }
-  }, [liveServerUrl, liveHuman, liveLlmBackend, liveOllamaModel]);
+  }, [liveServerUrl, liveHuman, liveLlmBackend, liveOllamaModel, livePreset]);
+
+  // リアルタイム画面でプリセット一覧を取得
+  useEffect(() => {
+    if (selectSource !== "live" || !liveServerUrl.trim()) {
+      setLivePresets([]);
+      return;
+    }
+    const base = liveServerUrl.trim().replace(/\/+$/, "");
+    const url = wsUrlToHttp(base) + "/api/presets";
+    fetch(url)
+      .then((res) => res.json())
+      .then((data: { presets?: { id: string; name: string; num_players: number }[] }) => {
+        const list = data.presets ?? [];
+        setLivePresets(list);
+        if (list.length > 0 && !list.some((p) => p.id === livePreset)) {
+          setLivePreset(list[0].id);
+        }
+      })
+      .catch(() => setLivePresets([]));
+  }, [selectSource, liveServerUrl, livePreset]);
 
   useEffect(() => {
     return () => {
@@ -266,6 +288,24 @@ export default function App() {
                 />
                 <div className="live-options">
                   <label className="live-option">
+                    プリセット:{" "}
+                    <select
+                      value={livePreset}
+                      onChange={(e) => setLivePreset(e.target.value)}
+                      disabled={livePresets.length === 0}
+                    >
+                      {livePresets.length === 0 ? (
+                        <option value="normal">読み込み中…</option>
+                      ) : (
+                        livePresets.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}（{p.num_players}人）
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+                  <label className="live-option">
                     LLM:{" "}
                     <select
                       value={liveLlmBackend}
@@ -294,11 +334,15 @@ export default function App() {
                       onChange={(e) => setLiveHuman(e.target.value === "" ? null : Number(e.target.value))}
                     >
                       <option value="">なし</option>
-                      {[0, 1, 2, 3, 4, 5, 6, 7].map((id) => (
-                        <option key={id} value={id}>
-                          プレイヤー{id}
-                        </option>
-                      ))}
+                      {(livePresets.find((p) => p.id === livePreset)?.num_players ?? 8) > 0 &&
+                        Array.from(
+                          { length: livePresets.find((p) => p.id === livePreset)?.num_players ?? 8 },
+                          (_, i) => i
+                        ).map((id) => (
+                          <option key={id} value={id}>
+                            プレイヤー{id}
+                          </option>
+                        ))}
                     </select>
                   </label>
                 </div>
