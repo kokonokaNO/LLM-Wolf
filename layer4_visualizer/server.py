@@ -47,12 +47,14 @@ class BroadcastingList(list):
         self._on_append(item)
 
 
-def run_game_thread(mode: str, human: int | None, llm_backend: str, on_event):
-    """別スレッドでゲームを実行し、各イベントを on_event(ev) で渡す。llm_backend は 'ollama' または 'openai'。"""
+def run_game_thread(mode: str, human: int | None, llm_backend: str, ollama_model: str, on_event):
+    """別スレッドでゲームを実行し、各イベントを on_event(ev) で渡す。llm_backend は 'ollama' または 'openai'。ollama_model は Ollama 使用時のモデル名。"""
     import importlib
     os.environ["LLM_BACKEND"] = (llm_backend or "ollama").lower()
+    if (llm_backend or "ollama").lower() == "ollama" and ollama_model:
+        os.environ["OLLAMA_MODEL"] = ollama_model
     import layer2_control.agent as agent_module
-    importlib.reload(agent_module)  # スレッドごとの llm_backend を反映
+    importlib.reload(agent_module)  # スレッドごとの llm_backend / OLLAMA_MODEL を反映
     import main as main_module
 
     replay_events = BroadcastingList(on_append=on_event)
@@ -159,14 +161,16 @@ class StartBody(BaseModel):
     mode: str = "normal"
     human: int | None = None
     llm_backend: str = "ollama"
+    ollama_model: str = "qwen2.5:7b"
 
 
 @app.post("/api/start")
 async def api_start(body: StartBody):
-    """ゲームを開始する。body: { "mode": "normal"|"onenight", "human": null|0-7, "llm_backend": "ollama"|"openai" }"""
+    """ゲームを開始する。body: { "mode": "normal"|"onenight", "human": null|0-7, "llm_backend": "ollama"|"openai", "ollama_model": "qwen2.5:7b"|"qwen3.5:4b" 等 }"""
     mode = body.mode or "normal"
     human = body.human
     llm_backend = (body.llm_backend or "ollama").lower()
+    ollama_model = (body.ollama_model or "qwen2.5:7b").strip()
     if mode not in ("onenight", "normal"):
         return {"ok": False, "error": "mode must be onenight or normal"}
     if human is not None and (human < 0 or human > 7):
@@ -181,7 +185,7 @@ async def api_start(body: StartBody):
 
     thread = threading.Thread(
         target=run_game_thread,
-        args=(mode, human, llm_backend, on_event),
+        args=(mode, human, llm_backend, ollama_model, on_event),
         daemon=True,
     )
     thread.start()

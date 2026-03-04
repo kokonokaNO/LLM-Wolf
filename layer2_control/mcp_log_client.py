@@ -50,6 +50,38 @@ async def _fetch_discussion_async(
         return None
 
 
+def check_mcp_connection() -> bool:
+    """
+    MCP サーバーへ接続できるか確認する。
+    接続先は環境変数 MCP_SERVER_URL（デフォルト http://127.0.0.1:8001/mcp）。
+    戻り値: 接続できれば True、失敗時は False。
+    """
+    async def _check() -> bool:
+        try:
+            from mcp import ClientSession
+            from mcp.client.streamable_http import streamable_http_client
+        except ImportError:
+            return False
+        url = _get_mcp_url()
+        try:
+            async with streamable_http_client(url) as (read_stream, write_stream, _):
+                async with ClientSession(read_stream, write_stream) as session:
+                    await session.initialize()
+            return True
+        except Exception:
+            return False
+
+    try:
+        return asyncio.run(_check())
+    except Exception:
+        return False
+
+
+def get_mcp_url() -> str:
+    """接続先 URL を返す（表示・ログ用）。"""
+    return _get_mcp_url()
+
+
 def get_discussion_log_via_mcp(
     max_entries: int | None = None,
     day: int | None = None,

@@ -99,11 +99,11 @@ def _build_system_prompt(
     )
     parts.append(
         "【生存者と死者の区別】処刑された人・襲撃された人は既にゲームから退いています。"
-        "疑い・投票の対象は「現在の生存者」のみです。死者を疑ったり投票したりしないでください。"
+        "疑い・投票の対象は「現在の生存者のうちあなた以外」のみです。自分自身を疑い対象や投票先にしないでください。死者を疑ったり投票したりしないでください。"
         "議論は「生存者の中から誰が人狼か」を特定することを中心に進めてください。"
     )
     parts.append(
-        "他者を疑い、積極的に推理に参加してください。生存者の中から誰を人狼と疑うか・なぜかを述べ、議論を盛り上げてください。"
+        "他者を疑い、積極的に推理に参加してください。自分以外の生存者の中から誰を人狼と疑うか・なぜかを述べ、議論を盛り上げてください。"
     )
     parts.append(
         "自分が疑われている、または疑われそうなときは、積極的に発言し弁解してください。黙っていれば処刑されやすくなります。"
@@ -318,11 +318,11 @@ def get_self_analysis(
         medium_result=getattr(ctx, "medium_result_by_player", {}).get(agent_id, ""),
         hunter_guard_result=getattr(ctx, "hunter_guard_by_player", {}).get(agent_id, "") or None,
     )
-    sys += "\n\n以下では「自己分析」を簡潔に書いてください。翌日の議論で参照するため、事実の整理・疑いの候補・方針を数行で。発言文は書かず分析のみ。疑いの対象は生存者のみとすること。"
+    sys += "\n\n以下では「自己分析」を簡潔に書いてください。翌日の議論で参照するため、事実の整理・疑いの候補・方針を数行で。発言文は書かず分析のみ。疑いの対象は自分以外の生存者のみとすること。"
     facts = ctx.format_facts_for_day(day + 1, alive_list)
     today_disc = _get_discussion_log(ctx, day=day)
     content = "【明らかな事実】\n" + (facts or "（なし）") + "\n\n【その日の会話】\n" + (today_disc or "（なし）")
-    content += "\n\n上記を踏まえ、あなたの自己分析（生存者と死者の区別・生存者の中から誰を疑うか・今後の方針）を簡潔に書いてください。"
+    content += "\n\n上記を踏まえ、あなたの自己分析（生存者と死者の区別・自分以外の生存者の中から誰を疑うか・今後の方針）を簡潔に書いてください。"
     raw = _llm.chat(model=MODEL, messages=[
         {"role": "system", "content": sys},
         {"role": "user", "content": content},
@@ -359,19 +359,23 @@ def _get_speech_thinking(
         my_speeches = ctx.get_my_speeches(agent_id)
     content_extra = ""
     if alive_ids is not None:
+        others_only = [i for i in alive_ids if i != agent_id] if alive_ids else []
         alive_str = "、".join(player_name(i) for i in random.sample(alive_ids, len(alive_ids)))
+        others_str = "、".join(player_name(i) for i in random.sample(others_only, len(others_only))) if others_only else "（なし）"
         content_extra = (
             "\n\n【現在の生存者】{}\n"
-            "疑い・投票の対象は上記の生存者のみです。死者（処刑・襲撃された人）は対象にしません。"
-            "疑いを述べる場合は、生存者の中から疑い先を選んでください。"
-        ).format(alive_str)
+            "【疑い・投票の対象（あなた以外）】{}\n"
+            "疑い・投票の対象は上記の「あなた以外」のプレイヤーのみです。自分自身を疑い対象にしないでください。死者（処刑・襲撃された人）は対象にしません。"
+            "疑いを述べる場合は、上記の疑い・投票の対象の中からだけ疑い先を選んでください。"
+        ).format(alive_str, others_str)
     thinking_instructions = (
         "上記を踏まえ、次の4点を簡潔に整理してください（この思考は他者には見えません）。\n"
         "1. 事実確認（生存者と死者の区別・流れの要約）\n"
         "2. 自身の能力使用履歴\n"
-        "3. 他者の主張・CO・疑いの整理（疑う対象は生存者のみ）\n"
-        "4. この発言で言うべきこと・言わないこと（COするか、生存者の中から疑い先を述べるか等）\n"
-        "思考内容だけを出力し、実際の発言文は書かないでください。"
+        "3. 他者の主張・CO・疑いの整理（疑う対象は疑い・投票の対象＝自分以外の生存者のみ）\n"
+        "4. この発言で言うべきこと・言わないこと（COするか、自分以外の生存者の中から疑い先を述べるか等。自分自身を疑い対象にしないこと）\n"
+        "思考内容だけを出力し、実際の発言文は書かないでください。\n"
+        "※「wait」「No」のみの無内容な回答はペナルティの対象です。必ず上記4点について具体的な推論・整理を書いてください。"
     )
     if log_text and log_text != "（まだ発言なし）":
         content = "参照情報:\n" + log_text
@@ -384,7 +388,8 @@ def _get_speech_thinking(
         {"role": "system", "content": sys},
         {"role": "user", "content": content},
     ])
-    return (raw or "").strip()
+    raw_str = (raw or "").strip()
+    return raw_str
 
 
 def get_speech(
@@ -415,7 +420,7 @@ def get_speech(
         hunter_guard_result=getattr(ctx, "hunter_guard_by_player", {}).get(agent_id, "") or None,
     )
     sys += "\n\nあなたは上記の思考を踏まえ、実際に発言する内容だけを1〜2文で答えてください。"
-    content = "【あなたの思考】\n" + (thinking or "（なし）") + "\n\n上記の思考を参照し、今の発言として言う内容を1〜2文で書いてください。CO・占い結果公表・疑いを述べてよい（嘘も可）。発言内容だけを出力し、思考や説明は含めないでください。"
+    content = "【あなたの思考】\n" + (thinking or "（なし）") + "\n\n上記の思考を参照し、今の発言として言う内容を1〜2文で書いてください。CO・占い結果公表・疑いを述べてよい（嘘も可）。疑いを述べる場合は自分以外のプレイヤーのみを疑い対象にし、自分自身を疑い対象にしないでください。発言内容だけを出力し、思考や説明は含めないでください。"
     speech = _llm.chat(model=MODEL, messages=[
         {"role": "system", "content": sys},
         {"role": "user", "content": content},

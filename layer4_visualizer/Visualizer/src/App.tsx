@@ -45,6 +45,7 @@ export default function App() {
   const [showPersonalSummary, setShowPersonalSummary] = useState(false);
   const [showVoteReasons, setShowVoteReasons] = useState(false);
   const [liveLlmBackend, setLiveLlmBackend] = useState<"ollama" | "openai">("ollama");
+  const [liveOllamaModel, setLiveOllamaModel] = useState<string>("qwen2.5:7b");
   const [liveHuman, setLiveHuman] = useState<number | null>(null);
 
   const [selectSource, setSelectSource] = useState<SelectSource>("none");
@@ -58,6 +59,35 @@ export default function App() {
 
   const { alive, comingOut, pseudoVoteTargets, pseudoVoteCounts, visibleEvents } =
     useReplayState(log, currentIndex);
+
+  // #region agent log
+  useEffect(() => {
+    const hasLog = !!log;
+    const onLiveScreen = selectSource === "live";
+    const backendIsOllama = liveLlmBackend === "ollama";
+    const modelSelectorVisible = !hasLog && onLiveScreen && backendIsOllama;
+    fetch("http://127.0.0.1:7452/ingest/516061a4-1b0e-412f-ae4a-2921c3ee5c69", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "ecf895" },
+      body: JSON.stringify({
+        sessionId: "ecf895",
+        location: "App.tsx:live-view-state",
+        message: "Visualizer live view state",
+        data: {
+          hasLog,
+          selectSource,
+          liveLlmBackend,
+          liveOllamaModel,
+          onLiveScreen,
+          backendIsOllama,
+          modelSelectorVisible,
+        },
+        timestamp: Date.now(),
+        hypothesisId: "H1-H5",
+      }),
+    }).catch(() => {});
+  }, [log, selectSource, liveLlmBackend, liveOllamaModel]);
+  // #endregion
 
   const onFileChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -160,6 +190,7 @@ export default function App() {
           mode: "normal",
           human: liveHuman,
           llm_backend: liveLlmBackend,
+          ollama_model: liveOllamaModel,
         }),
       });
       const data = await res.json();
@@ -169,7 +200,7 @@ export default function App() {
     } catch (e) {
       setLiveError((e as Error).message ?? "リクエストに失敗しました");
     }
-  }, [liveServerUrl, liveHuman, liveLlmBackend]);
+  }, [liveServerUrl, liveHuman, liveLlmBackend, liveOllamaModel]);
 
   useEffect(() => {
     return () => {
@@ -244,6 +275,18 @@ export default function App() {
                       <option value="openai">OpenAI</option>
                     </select>
                   </label>
+                  {liveLlmBackend === "ollama" && (
+                    <label className="live-option">
+                      モデル:{" "}
+                      <select
+                        value={liveOllamaModel}
+                        onChange={(e) => setLiveOllamaModel(e.target.value)}
+                      >
+                        <option value="qwen2.5:7b">qwen2.5:7b</option>
+                        <option value="qwen3.5:4b">qwen3.5:4b</option>
+                      </select>
+                    </label>
+                  )}
                   <label className="live-option">
                     ヒューマン:{" "}
                     <select

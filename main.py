@@ -16,6 +16,7 @@ from datetime import datetime
 
 import layer2_control.agent as agent_module
 import layer2_control.human_player as human_player_module
+import layer2_control.mcp_log_client as mcp_log_client
 from layer1_engine import (
     GameContext,
     shuffle_roles,
@@ -560,7 +561,12 @@ def main():
     parser.add_argument("--human", type=int, default=None, metavar="ID", help="通常8人モードでプレイヤーIDを人間が操作（例: --human 0）。--mode normal と併用")
     parser.add_argument("--log-dir", default=None, help="ログ保存先ディレクトリ（省略時はプロジェクト直下の logs/）")
     parser.add_argument("--no-log", action="store_true", help="ログをファイルに保存しない")
+    parser.add_argument("--ollama-model", default=None, metavar="MODEL", help="Ollama 使用時のモデル（例: qwen2.5:7b, qwen3.5:4b）。省略時は環境変数 OLLAMA_MODEL または qwen2.5:7b")
     args = parser.parse_args()
+    if args.ollama_model:
+        os.environ["OLLAMA_MODEL"] = args.ollama_model
+        import importlib
+        importlib.reload(agent_module)
     if args.human is not None and (args.human < 0 or args.human > 7):
         parser.error("--human は 0〜7 のプレイヤーIDを指定してください")
     if args.human is not None and args.mode != "normal":
@@ -584,6 +590,12 @@ def main():
         print("モード: {} ({})".format(args.mode, "4人ワンナイト" if args.mode == "onenight" else "8人通常"))
         if args.human is not None:
             print("人間プレイヤー: {}".format(player_name(args.human)))
+        mcp_ok = mcp_log_client.check_mcp_connection()
+        mcp_url = mcp_log_client.get_mcp_url()
+        if mcp_ok:
+            print("MCPサーバー: 接続済み ({})".format(mcp_url))
+        else:
+            print("MCPサーバー: 未接続 ({})。会話ログはゲーム内コンテキストから取得します。".format(mcp_url))
         print()
 
         if args.mode == "onenight":
