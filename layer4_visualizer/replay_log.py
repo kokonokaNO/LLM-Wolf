@@ -10,12 +10,12 @@ from layer1_engine import PLAYER_NAMES
 REPLAY_VERSION = 1
 
 
-def write_replay_json(path: str, mode: str, player_roles: dict[int, str], events: list[dict[str, Any]]) -> None:
-    """構造化ログをJSONで保存。player_roles は player_id -> 役職名。"""
+def write_replay_json(path: str, preset: str, player_roles: dict[int, str], events: list[dict[str, Any]]) -> None:
+    """構造化ログをJSONで保存。preset はプリセットID（例: onenight, normal）。player_roles は player_id -> 役職名。"""
     roles_serializable = {str(k): v for k, v in player_roles.items()}
     data = {
         "version": REPLAY_VERSION,
-        "mode": mode,
+        "preset": preset,
         "player_roles": roles_serializable,
         "player_names": PLAYER_NAMES,
         "events": events,
@@ -40,17 +40,21 @@ def _name_for_id(data: dict[str, Any], player_id: int) -> str:
     return f"プレイヤー{player_id}"
 
 
+_PRESET_LABELS = {"onenight": "ワンナイト（4人）", "normal": "normal"}
+
+
 def replay_to_text(data: dict[str, Any]) -> str:
     """構造化ログをテキストに再生する。"""
     lines: list[str] = []
-    mode = data.get("mode", "?")
+    preset = data.get("preset") or data.get("mode", "?")
+    label = _PRESET_LABELS.get(preset, preset)
     roles = data.get("player_roles", {})
     events = data.get("events", [])
 
     def nm(pid: int) -> str:
         return _name_for_id(data, pid)
 
-    lines.append("=== 再生（{}） ===\n".format("ワンナイト4人" if mode == "onenight" else "通常8人"))
+    lines.append("=== 再生（{}） ===\n".format(label))
     if roles:
         lines.append("役職: " + "、".join(f"{nm(int(k))}({v})" for k, v in sorted(roles.items(), key=lambda x: int(x[0]))))
         lines.append("")

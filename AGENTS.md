@@ -15,7 +15,7 @@ pythonで実装。
 メインはmain.py  
 
 ### 4層構成
-- **layer1_engine/** … ゲームロジック、役職判定、状態管理（roles, game, context, player_names）
+- **layer1_engine/** … ゲームロジック、役職判定、状態管理、プリセット（roles, game, context, player_names, presets）
 - **layer2_control/** … LLMオーケストレーター、並列実行、API通信（agent, human_player, ollama, openai_client）
 - **layer3_cognition/** … 個別エージェントの記憶（Memory）、MCPサーバー（将来拡張）
 - **layer4_visualizer/** … 思考プロセスと発話の可視化UI/ログ（replay_log, server, Visualizer/）
